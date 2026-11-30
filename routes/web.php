@@ -114,7 +114,7 @@ Route::middleware(['auth', 'internal'])->group(function () {
     // Production
     Route::get('/admin/production', ProductionQueue::class)->name('admin.production');
     Route::get('/admin/production-monitor', ProductionMonitor::class)->name('admin.production-monitor');
-
+    Route::get('/admin/production/eta', \App\Livewire\Admin\ProductionEta::class)->name('admin.production.eta');
     // Order Management
     Route::get('/admin/orders', Orders::class)->name('admin.orders');
     Route::get('/admin/orders/create', OrderCreate::class)->name('admin.orders.create');

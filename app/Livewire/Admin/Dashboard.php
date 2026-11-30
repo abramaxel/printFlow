@@ -10,13 +10,20 @@ use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Material;
 use App\Models\OrderItem;
+use App\Models\Service;
+use App\Models\PurchaseRequest;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
 use Carbon\Carbon;
 
 #[Layout('components.layouts.admin')]
 #[Title('Dashboard')]
 class Dashboard extends Component
 {
-    public string $csQuery = '';
+    public string $range = 'month';
+    public string $trend = 'revenue';
+    public string $checkedAt = '';
 
     public function mount(): void
     {
@@ -26,18 +33,36 @@ class Dashboard extends Component
             $this->redirect(route('customer.dashboard'));
             return;
         }
+
+        $r = (string) request('range', '');
+        if (in_array($r, ['7d', '30d', 'month'], true)) $this->range = $r;
+
+        $this->checkedAt = now()->format('H:i:s');
     }
 
-    public function clearCsQuery(): void
+    public function setRange(string $r): void
     {
-        $this->csQuery = '';
+        if (in_array($r, ['7d', '30d', 'month'], true)) {
+            $this->range = $r;
+            $this->checkedAt = now()->format('H:i:s');
+        }
+    }
+
+    public function setTrend(string $t): void
+    {
+        if (in_array($t, ['revenue', 'purchase'], true)) $this->trend = $t;
+    }
+
+    public function refreshNow(): void
+    {
+        $this->checkedAt = now()->format('H:i:s');
     }
 
     public function render()
     {
         return match (true) {
             $this->isProduction() => view('livewire.admin.production-dashboard-shell'),
-            $this->isOwner()      => view('livewire.admin.owner-dashboard', $this->ownerData()),
+            $this->isOwner()      => view('livewire.admin.owner-cockpit', $this->cockpit()),
             $this->isCS()         => view('livewire.admin.cs-dashboard', $this->csData()),
             default               => view('livewire.admin.dashboard', [
                 'pipeline'       => $this->orderPipeline(),
@@ -61,243 +86,231 @@ class Dashboard extends Component
         return in_array((string) (auth()->user()->role ?? ''), ['produksi', 'production'], true);
     }
 
-    /* =========================================================
-       DATA UNTUK OWNER
-       ========================================================= */
-    private function ownerData(): array
+    private function rangeWindow(): array
     {
-        $start = Carbon::now()->startOfMonth();
-        $end   = Carbon::now()->endOfMonth();
+        $id = [1=>'Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 
-        $monthlyRevenue = (float) Payment::where('status', 'verified')
-            ->whereBetween('verified_at', [$start, $end])
-            ->sum('amount');
+        return match ($this->range) {
+            '7d'  => [now()->subDays(6)->startOfDay(), now()->endOfDay(), '7 hari terakhir'],
+            '30d' => [now()->subDays(29)->startOfDay(), now()->endOfDay(), '30 hari terakhir'],
+            default => [now()->startOfMonth(), now()->endOfDay(), $id[(int) now()->format('n')] . ' ' . now()->format('Y')],
+        };
+    }
 
-        $monthlyOutstanding = (float) Invoice::whereBetween('created_at', [$start, $end])
-            ->whereColumn('total_paid', '<', 'total_amount')
-            ->selectRaw('COALESCE(SUM(total_amount - total_paid), 0) AS outstanding')
-            ->value('outstanding');
+    private function priceOf($m): float
+    {
+        foreach (['price_per_m2', 'price', 'unit_price'] as $k) {
+            $v = (float) ($m->{$k} ?? 0);
+            if ($v > 0) return $v;
+        }
+        return 0.0;
+    }
+
+    private function prEstimate(): float
+    {
+        if (!Schema::hasTable('purchase_requests')) return 0.0;
+        $cols = Schema::getColumnListing('purchase_requests');
+        $qty = null;
+        foreach (['quantity', 'qty', 'requested_quantity', 'quantity_requested'] as $c) {
+            if (in_array($c, $cols, true)) { $qty = $c; break; }
+        }
+        if (!$qty) return 0.0;
+
+        $rows = PurchaseRequest::where('status', 'pending')->get();
+        $sum = 0.0;
+        $mats = Material::whereIn('id', $rows->pluck('material_id')->filter()->unique())->get()->keyBy('id');
+        foreach ($rows as $r) {
+            $m = $mats[$r->material_id] ?? null;
+            $sum += (float) ($r->{$qty} ?? 0) * ($m ? $this->priceOf($m) : 0);
+        }
+        return round($sum, 2);
+    }
+
+    private function cockpit(): array
+    {
+        [$from, $to, $label] = $this->rangeWindow();
+
+        $revenue = (float) Payment::where('status', 'verified')
+            ->whereBetween('verified_at', [$from, $to])->sum('amount');
+
+        $hasBpb = Schema::hasTable('purchase_receipts');
+        $purchases = $hasBpb
+            ? (float) DB::table('purchase_receipts')->whereBetween('receipt_date', [$from->toDateString(), $to->toDateString()])->sum('total_cost')
+            : 0.0;
+        $bpbCount = $hasBpb
+            ? DB::table('purchase_receipts')->whereBetween('receipt_date', [$from->toDateString(), $to->toDateString()])->count()
+            : 0;
+
+        $margin = $revenue - $purchases;
+        $marginPct = $revenue > 0 ? round($margin / $revenue * 100, 1) : 0.0;
+
+        $newOrders = Order::whereBetween('created_at', [$from, $to])->count();
+        $doneOrders = Order::where('status', 'completed')->whereBetween('updated_at', [$from, $to])->count();
+
+        $receivable = 0.0; $overdueValue = 0.0; $overdueCount = 0; $openCount = 0;
+        foreach (Invoice::whereColumn('total_paid', '<', 'total_amount')->get(['id', 'total_amount', 'total_paid', 'due_date']) as $i) {
+            $out = max(0, round((float) $i->total_amount - (float) $i->total_paid, 2));
+            if ($out <= 0) continue;
+            $openCount++;
+            $receivable += $out;
+            if ($i->due_date && Carbon::parse($i->due_date)->endOfDay()->isPast()) {
+                $overdueCount++;
+                $overdueValue += $out;
+            }
+        }
+        $healthyPct = $receivable > 0 ? max(0, min(100, (int) round(($receivable - $overdueValue) / $receivable * 100))) : 100;
+
+        $prPending = Schema::hasTable('purchase_requests') ? PurchaseRequest::where('status', 'pending')->count() : 0;
+        $prValue = $this->prEstimate();
+        $waitingInvoice = Order::where('status', 'waiting_invoice')->count();
+
+        $criticalTotal = Material::where('is_active', true)->whereRaw('(stock - stock_reserved) <= minimum_stock')->count();
+        $outOfStock = Material::where('is_active', true)->whereRaw('(stock - stock_reserved) <= 0')->count();
+        $noRop = Material::where('is_active', true)->where(function ($q) {
+            $q->whereNull('minimum_stock')->orWhere('minimum_stock', '<=', 0);
+        })->count();
+
+        $svcTotal = Service::where('is_active', true)->count();
+        $withBom = Schema::hasTable('service_boms') ? (int) DB::table('service_boms')->distinct()->count('service_id') : 0;
+        $noBom = max(0, $svcTotal - $withBom);
+
+        $pick = function (array $names) {
+            foreach ($names as $n) if (Route::has($n)) return $n;
+            return null;
+        };
+        $rPr = $pick(['admin.purchase-requests']);
+        $rOrders = $pick(['admin.orders']);
+        $rMat = $pick(['admin.materials']);
+        $rSvc = $pick(['admin.services']);
+        $rProdReq = $pick(['admin.production.requests']);
+        $rBom = $pick(['admin.boms', 'admin.service-boms', 'admin.bom']);
+        $rProd = $pick(['admin.production']);
+        $rInv = $pick(['admin.inventory']);
+
+        $money = fn($v) => 'Rp ' . number_format((float) $v, 0, ',', '.');
+
+        $decisions = [];
+        if ($prPending > 0 && $rPr) {
+            $decisions[] = ['score' => 1000 + $prPending * 10 + (int) min(400, $prValue / 100000), 'sev' => 'critical', 'icon' => 'cart',
+                'title' => 'Setujui purchase request', 'why' => 'Produksi menunggu keputusan Anda. Bahan belum bisa dipesan.',
+                'meta' => $prPending . ' pengajuan' . ($prValue > 0 ? ' - estimasi ' . $money($prValue) : ''),
+                'count' => $prPending, 'cta' => 'Tinjau & setujui', 'url' => route($rPr)];
+        }
+        if ($overdueCount > 0 && $rOrders) {
+            $decisions[] = ['score' => 900 + $overdueCount * 8 + (int) min(400, $overdueValue / 1000000), 'sev' => 'critical', 'icon' => 'clock',
+                'title' => 'Tagih piutang lewat jatuh tempo', 'why' => 'Uang tertahan di pelanggan. Perlu follow-up hari ini.',
+                'meta' => $overdueCount . ' invoice - ' . $money($overdueValue),
+                'count' => $overdueCount, 'cta' => 'Lihat penagihan', 'url' => route($rOrders, ['status' => 'unpaid'])];
+        }
+        if ($criticalTotal > 0 && ($rProdReq || $rMat)) {
+            $decisions[] = ['score' => 800 + $criticalTotal * 12 + $outOfStock * 40, 'sev' => 'critical', 'icon' => 'box',
+                'title' => 'Bahan kritis / habis', 'why' => 'Stok bersih di bawah batas minimum. Order bisa tertahan.',
+                'meta' => $criticalTotal . ' bahan' . ($outOfStock > 0 ? ' - ' . $outOfStock . ' habis total' : ''),
+                'count' => $criticalTotal, 'cta' => 'Ajukan pembelian', 'url' => route($rProdReq ?: $rMat)];
+        }
+        if ($waitingInvoice > 0 && $rOrders) {
+            $decisions[] = ['score' => 600 + $waitingInvoice * 6, 'sev' => 'warning', 'icon' => 'file',
+                'title' => 'Pesanan belum ditagih', 'why' => 'Pelanggan belum bisa membayar sampai invoice terbit.',
+                'meta' => $waitingInvoice . ' pesanan menunggu invoice',
+                'count' => $waitingInvoice, 'cta' => 'Terbitkan invoice', 'url' => route($rOrders, ['status' => 'waiting_invoice'])];
+        }
+        if ($noBom > 0 && ($rBom || $rSvc)) {
+            $decisions[] = ['score' => 400 + $noBom * 3, 'sev' => 'warning', 'icon' => 'flask',
+                'title' => 'Layanan tanpa resep bahan', 'why' => 'MRP tidak bisa menghitung kebutuhan bahan layanan ini.',
+                'meta' => $noBom . ' dari ' . $svcTotal . ' layanan aktif',
+                'count' => $noBom, 'cta' => 'Lengkapi BOM', 'url' => route($rBom ?: $rSvc)];
+        }
+        if ($noRop > 0 && $rMat) {
+            $decisions[] = ['score' => 300 + $noRop * 2, 'sev' => 'info', 'icon' => 'target',
+                'title' => 'Batas minimum belum diset', 'why' => 'Tanpa ROP, sistem tidak bisa memperingatkan restock.',
+                'meta' => $noRop . ' bahan tanpa batas minimum',
+                'count' => $noRop, 'cta' => 'Set batas minimum', 'url' => route($rMat)];
+        }
+        usort($decisions, fn($a, $b) => $b['score'] <=> $a['score']);
+
+        $pipeMeta = [
+            'waiting_invoice' => ['Menunggu Invoice', '#94a3b8'],
+            'unpaid'          => ['Belum Dibayar', '#ef4444'],
+            'paid'            => ['Siap Produksi', '#c8ec3f'],
+            'processing'      => ['Sedang Dicetak', '#fbbf24'],
+            'qc'              => ['Quality Control', '#a78bfa'],
+            'shipping'        => ['Siap Diserahkan', '#38bdf8'],
+        ];
+        $pipeCounts = $this->orderPipeline();
+        $pipeTotal = array_sum($pipeCounts);
+        $pipeline = [];
+        foreach ($pipeMeta as $k => $m) {
+            $pipeline[] = ['key' => $k, 'label' => $m[0], 'hue' => $m[1], 'count' => $pipeCounts[$k] ?? 0,
+                'url' => $rProd ? route($rProd, ['stage' => $k]) : ($rOrders ? route($rOrders, ['status' => $k]) : null)];
+        }
+
+        $idShort = [1=>'Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+        $trendRows = [];
+        for ($i = 5; $i >= 0; $i--) {
+            $mo = now()->copy()->subMonths($i);
+            $a = $mo->copy()->startOfMonth();
+            $b = $mo->copy()->endOfMonth();
+            $rev = (float) Payment::where('status', 'verified')->whereBetween('verified_at', [$a, $b])->sum('amount');
+            $pur = $hasBpb ? (float) DB::table('purchase_receipts')->whereBetween('receipt_date', [$a->toDateString(), $b->toDateString()])->sum('total_cost') : 0.0;
+            $trendRows[] = ['label' => $idShort[(int) $mo->format('n')] . ' ' . $mo->format('y'), 'revenue' => $rev, 'purchase' => $pur];
+        }
+        $trendKey = $this->trend === 'purchase' ? 'purchase' : 'revenue';
+        $trendMax = 0.0;
+        foreach ($trendRows as $t) $trendMax = max($trendMax, $t[$trendKey]);
+        foreach ($trendRows as $i => $t) {
+            $trendRows[$i]['value'] = $t[$trendKey];
+            $trendRows[$i]['bar'] = $trendMax > 0 ? max(3, (int) round($t[$trendKey] / $trendMax * 100)) : 3;
+        }
+
+        $urgent = count(array_filter($decisions, fn($d) => $d['sev'] === 'critical'));
+        $summary = $urgent > 0
+            ? $urgent . ' hal mendesak perlu keputusan Anda'
+            : (count($decisions) > 0 ? count($decisions) . ' hal perlu ditinjau' : 'Tidak ada yang menunggu keputusan Anda');
 
         return [
-            'monthlyRevenue'     => $monthlyRevenue,
-            'monthlyOutstanding' => $monthlyOutstanding,
-            'newOrders'          => Order::whereBetween('created_at', [$start, $end])->count(),
-            'completedOrders'    => Order::where('status', 'completed')
-                ->whereBetween('updated_at', [$start, $end])->count(),
-            'pipeline'           => $this->orderPipeline(),
-            'chartData'          => $this->revenueChartData(),
-            'lowStockAlerts'     => $this->criticalStockAlerts(),
+            'rangeLabel' => $label,
+            'checkedAt' => $this->checkedAt !== '' ? $this->checkedAt : now()->format('H:i:s'),
+            'summary' => $summary,
+            'decisions' => $decisions,
+            'decisionTotal' => count($decisions),
+            'metrics' => [
+                'revenue' => round($revenue, 2),
+                'purchases' => round($purchases, 2),
+                'margin' => round($margin, 2),
+                'margin_pct' => $marginPct,
+                'bpb_count' => $bpbCount,
+                'new_orders' => $newOrders,
+                'done_orders' => $doneOrders,
+                'receivable' => round($receivable, 2),
+                'open_count' => $openCount,
+                'overdue_count' => $overdueCount,
+                'overdue_value' => round($overdueValue, 2),
+                'healthy_pct' => $healthyPct,
+                'pr_pending' => $prPending,
+                'critical' => $criticalTotal,
+            ],
+            'pipeline' => $pipeline,
+            'pipeTotal' => $pipeTotal,
+            'trendRows' => $trendRows,
+            'trendMax' => $trendMax,
+            'prodUrl' => $rProd ? route($rProd) : null,
+            'invUrl' => $rInv ? route($rInv) : null,
+            'brand' => (string) config('app.brand.name', config('app.name', 'FC Murni Jaya')),
         ];
-    }
-
-    /* =========================================================
-       DATA UNTUK CS / ADMIN STAFF
-       ========================================================= */
-    private function waOf($user): string
-    {
-        $d = preg_replace('/\D+/', '', (string) ($user->phone ?? '')) ?? '';
-        if ($d === '') return '';
-        if (str_starts_with($d, '0')) $d = '62' . substr($d, 1);
-        elseif (str_starts_with($d, '8')) $d = '62' . $d;
-        return $d;
-    }
-
-    private function dueOf($order): ?Carbon
-    {
-        $inv = $order->invoice;
-        $raw = $inv?->due_date ?? $order->deadline_date;
-        if (!$raw && $order->created_at) $raw = $order->created_at->copy()->addDays(7);
-        return $raw ? Carbon::parse($raw)->startOfDay() : null;
     }
 
     private function csData(): array
     {
-        $now          = Carbon::now();
-        $startOfMonth = $now->copy()->startOfMonth();
-        $brand        = (string) config('app.brand.name', config('app.name', 'FC Murni Jaya'));
-        $term         = mb_strtolower(trim($this->csQuery));
-
-        $match = function (array $r) use ($term) {
-            if ($term === '') return true;
-            return str_contains(mb_strtolower($r['invoice']), $term)
-                || str_contains(mb_strtolower($r['customer']), $term)
-                || str_contains(mb_strtolower($r['service'] ?? ''), $term);
-        };
-
-        /* ---- Menunggu invoice ---- */
-        $waitingRaw = Order::with(['user', 'items.service'])
-            ->where('status', 'waiting_invoice')->latest()->get();
-
-        $waiting = [];
-        $waitingValue = 0.0;
-        foreach ($waitingRaw as $o) {
-            $est = (float) $o->items->sum('final_subtotal');
-            $waitingValue += $est;
-            $waiting[] = [
-                'id'       => (int) $o->id,
-                'invoice'  => (string) $o->invoice_number,
-                'customer' => (string) ($o->user->name ?? 'Pelanggan'),
-                'wa'       => $this->waOf($o->user),
-                'service'  => (string) ($o->items->first()?->service?->name ?? '—'),
-                'items'    => $o->items->count(),
-                'estimate' => round($est, 2),
-                'created'  => $o->created_at?->format('d M Y, H:i'),
-                'age_h'    => $o->created_at ? (int) $o->created_at->diffInHours($now) : 0,
-            ];
-        }
-        $waitingCount = count($waiting);
-        $waiting = array_values(array_filter($waiting, $match));
-        usort($waiting, fn($a, $b) => $b['age_h'] <=> $a['age_h']);
-        $waitingShown = array_slice($waiting, 0, 6);
-
-        /* ---- Belum dibayar ---- */
-        $unpaidRaw = Order::with(['user', 'invoice', 'items.service'])
-            ->where('status', 'unpaid')->latest()->get();
-
-        $unpaid = [];
-        $receivable = 0.0;
-        $overdueCount = 0;
-        $overdueValue = 0.0;
-        $aging = ['belum' => 0, 'd1_3' => 0, 'd4_7' => 0, 'd8' => 0];
-        $agingVal = ['belum' => 0.0, 'd1_3' => 0.0, 'd4_7' => 0.0, 'd8' => 0.0];
-
-        foreach ($unpaidRaw as $o) {
-            $inv  = $o->invoice;
-            $total = (float) ($inv->total_amount ?? 0);
-            $paid  = (float) ($inv->total_paid ?? 0);
-            $out   = max(0, round($total - $paid, 2));
-            if ($out <= 0) continue;
-
-            $due  = $this->dueOf($o);
-            $over = $due ? (int) floor(max(0, $now->timestamp - $due->copy()->endOfDay()->timestamp) / 86400) : 0;
-            $left = $due ? (int) ceil(max(0, $due->copy()->endOfDay()->timestamp - $now->timestamp) / 86400) : null;
-            $key  = $over <= 0 ? 'belum' : ($over <= 3 ? 'd1_3' : ($over <= 7 ? 'd4_7' : 'd8'));
-
-            $receivable += $out;
-            if ($over > 0) { $overdueCount++; $overdueValue += $out; }
-            $aging[$key]++;
-            $agingVal[$key] += $out;
-
-            $wa = $this->waOf($o->user);
-            $payUrl = !empty($inv?->payment_token) ? route('payment.show', $inv->payment_token) : null;
-            $msg = 'Halo ' . ($o->user->name ?? 'Bapak/Ibu') . ', kami ' . $brand . '. Invoice ' . $o->invoice_number
-                . ' masih memiliki sisa tagihan Rp ' . number_format($out, 0, ',', '.')
-                . ($due ? ' dengan jatuh tempo ' . $due->format('d M Y') : '')
-                . '. Mohon diselesaikan agar pesanan dapat segera diproses.'
-                . ($payUrl ? ' Link pembayaran: ' . $payUrl : '') . ' Terima kasih.';
-
-            $unpaid[] = [
-                'id'        => (int) $o->id,
-                'invoice'   => (string) $o->invoice_number,
-                'customer'  => (string) ($o->user->name ?? 'Pelanggan'),
-                'service'   => (string) ($o->items->first()?->service?->name ?? '—'),
-                'wa'        => $wa,
-                'wa_msg'    => $msg,
-                'pay_url'   => $payUrl,
-                'total'     => $total,
-                'paid'      => $paid,
-                'outstanding' => $out,
-                'due'       => $due?->format('d M Y'),
-                'over'      => $over,
-                'left'      => $left,
-                'aging'     => $key,
-            ];
-        }
-        $unpaidCount = count($unpaid);
-        $unpaid = array_values(array_filter($unpaid, $match));
-        usort($unpaid, fn($a, $b) => [$b['over'], $b['outstanding']] <=> [$a['over'], $a['outstanding']]);
-        $unpaidShown = array_slice($unpaid, 0, 6);
-
-        /* ---- Siap diserahkan ---- */
-        $readyRaw = Order::with(['user', 'invoice'])
-            ->where('status', 'shipping')->latest()->get();
-
-        $ready = [];
-        foreach ($readyRaw as $o) {
-            $pickup = (string) ($o->shipping_method ?? 'pickup') === 'pickup';
-            $wa = $this->waOf($o->user);
-            $msg = 'Halo ' . ($o->user->name ?? 'Bapak/Ibu') . ', kabar baik dari ' . $brand . '. Pesanan ' . $o->invoice_number
-                . ($pickup ? ' sudah selesai dan siap diambil di toko kami pada jam operasional.' : ' sudah siap dikirim ke alamat Anda.')
-                . ' Terima kasih telah mempercayakan cetakan Anda kepada kami.';
-
-            $ready[] = [
-                'id'       => (int) $o->id,
-                'invoice'  => (string) $o->invoice_number,
-                'customer' => (string) ($o->user->name ?? 'Pelanggan'),
-                'service'  => '',
-                'wa'       => $wa,
-                'wa_msg'   => $msg,
-                'pickup'   => $pickup,
-                'total'    => (float) ($o->invoice->total_amount ?? 0),
-                'since'    => $o->updated_at?->format('d M Y'),
-            ];
-        }
-        $readyCount = count($ready);
-        $ready = array_values(array_filter($ready, $match));
-        $readyShown = array_slice($ready, 0, 6);
-
-        /* ---- Produksi & aktivitas ---- */
-        $prod = Order::query()
-            ->selectRaw("SUM(CASE WHEN status='paid' THEN 1 ELSE 0 END) as paid")
-            ->selectRaw("SUM(CASE WHEN status='processing' THEN 1 ELSE 0 END) as processing")
-            ->selectRaw("SUM(CASE WHEN status='qc' THEN 1 ELSE 0 END) as qc")
-            ->first();
-
-        $prodCounts = [
-            'paid'       => (int) ($prod->paid ?? 0),
-            'processing' => (int) ($prod->processing ?? 0),
-            'qc'         => (int) ($prod->qc ?? 0),
-        ];
-
-        $maxAging = max(1, max($aging));
-        $agingBars = [];
-        foreach ([
-            'belum' => ['Belum jatuh tempo', '#c8ec3f'],
-            'd1_3'  => ['Lewat 1–3 hari', '#fbbf24'],
-            'd4_7'  => ['Lewat 4–7 hari', '#fb923c'],
-            'd8'    => ['Lewat > 7 hari', '#ef4444'],
-        ] as $k => $meta) {
-            $agingBars[] = [
-                'key'   => $k,
-                'label' => $meta[0],
-                'hue'   => $meta[1],
-                'count' => $aging[$k],
-                'value' => round($agingVal[$k], 2),
-                'share' => $unpaidCount > 0 ? round($aging[$k] / $unpaidCount * 100, 1) : 0,
-                'bar'   => max(3, (int) round($aging[$k] / $maxAging * 100)),
-            ];
-        }
+        $startOfMonth = Carbon::now()->startOfMonth();
 
         return [
-            'waitingInvoice'  => $waitingShown,
-            'unpaidOrders'    => $unpaidShown,
-            'readyOrders'     => $readyShown,
-            'agingBars'       => $agingBars,
-            'production'      => $prodCounts,
-            'inProduction'    => array_sum($prodCounts),
-            'myCreatedOrders' => Order::whereBetween('created_at', [$startOfMonth, $now])->count(),
-            'stats' => [
-                'waiting'        => $waitingCount,
-                'waiting_value'  => round($waitingValue, 2),
-                'unpaid'         => $unpaidCount,
-                'receivable'     => round($receivable, 2),
-                'overdue_count'  => $overdueCount,
-                'overdue_value'  => round($overdueValue, 2),
-                'ready'          => $readyCount,
-                'today_orders'   => Order::whereDate('created_at', today())->count(),
-                'today_invoices' => Invoice::whereDate('created_at', today())->count(),
-                'shown_waiting'  => count($waitingShown),
-                'shown_unpaid'   => count($unpaidShown),
-                'shown_ready'    => count($readyShown),
-            ],
-            'csHasFilter' => $term !== '',
-            'csToday'     => $now->format('d M Y'),
+            'waitingInvoice'  => Order::where('status', 'waiting_invoice')->latest()->take(5)->get(),
+            'unpaidOrders'    => Order::where('status', 'unpaid')->latest()->take(5)->get(),
+            'inProduction'    => Order::whereIn('status', ['paid', 'processing', 'qc'])->count(),
+            'myCreatedOrders' => Order::whereBetween('created_at', [$startOfMonth, Carbon::now()])->count(),
         ];
     }
 
-    /* =========================================================
-       HELPER BERSAMA
-       ========================================================= */
     private function orderPipeline(): array
     {
         return [
@@ -312,66 +325,42 @@ class Dashboard extends Component
 
     private function revenueChartData(): array
     {
-        $labels = [];
-        $values = [];
-        $counts = [];
-
+        $labels = []; $values = []; $counts = [];
         for ($i = 5; $i >= 0; $i--) {
             $month = Carbon::now()->subMonths($i);
-
             $stats = Payment::where('status', 'verified')
                 ->whereBetween('verified_at', [$month->copy()->startOfMonth(), $month->copy()->endOfMonth()])
-                ->selectRaw('SUM(amount) as total, COUNT(*) as count')
-                ->first();
-
+                ->selectRaw('SUM(amount) as total, COUNT(*) as count')->first();
             $labels[] = $month->format('M Y');
             $values[] = (float) ($stats->total ?? 0);
             $counts[] = (int) ($stats->count ?? 0);
         }
-
         return ['labels' => $labels, 'values' => $values, 'counts' => $counts];
     }
 
     private function criticalStockAlerts(): array
     {
-        $pipelineDemand = OrderItem::whereIn('order_id',
-                Order::whereIn('status', ['paid', 'processing'])->pluck('id')
-            )
-            ->selectRaw('material_id, SUM(area_m2) AS total')
-            ->groupBy('material_id')
-            ->pluck('total', 'material_id');
+        $pipelineDemand = OrderItem::whereIn('order_id', Order::whereIn('status', ['paid', 'processing'])->pluck('id'))
+            ->selectRaw('material_id, SUM(area_m2) AS total')->groupBy('material_id')->pluck('total', 'material_id');
 
-        return Material::with('category')
-            ->where('is_active', true)
-            ->get()
+        return Material::with('category')->where('is_active', true)->get()
             ->map(function ($m) use ($pipelineDemand) {
                 $available = (float) $m->stock - (float) ($m->stock_reserved ?? 0);
-                $net       = $available - (float) ($pipelineDemand[$m->id] ?? 0);
-                $minimum   = (float) ($m->minimum_stock ?? 0);
-
+                $net = $available - (float) ($pipelineDemand[$m->id] ?? 0);
+                $minimum = (float) ($m->minimum_stock ?? 0);
                 $status = match (true) {
-                    $net <= 0        => 'out_of_stock',
+                    $net <= 0 => 'out_of_stock',
                     $net <= $minimum => 'critical',
-                    default          => 'safe',
+                    default => 'safe',
                 };
-
                 return [
-                    'id'            => $m->id,
-                    'name'          => $m->name,
-                    'unit'          => $m->unit ?? 'm²',
-                    'stock'         => (float) $m->stock,
-                    'reserved'      => (float) ($m->stock_reserved ?? 0),
-                    'available'     => $available,
-                    'pipeline'      => (float) ($pipelineDemand[$m->id] ?? 0),
-                    'net_available' => $net,
-                    'minimum_stock' => $minimum,
-                    'status'        => $status,
+                    'id' => $m->id, 'name' => $m->name, 'unit' => $m->unit ?? 'm²',
+                    'stock' => (float) $m->stock, 'reserved' => (float) ($m->stock_reserved ?? 0),
+                    'available' => $available, 'pipeline' => (float) ($pipelineDemand[$m->id] ?? 0),
+                    'net_available' => $net, 'minimum_stock' => $minimum, 'status' => $status,
                 ];
             })
-            ->filter(fn ($row) => $row['status'] !== 'safe')
-            ->sortBy(fn ($row) => $row['net_available'])
-            ->take(8)
-            ->values()
-            ->all();
+            ->filter(fn ($r) => $r['status'] !== 'safe')
+            ->sortBy(fn ($r) => $r['net_available'])->take(8)->values()->all();
     }
 }

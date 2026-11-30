@@ -309,15 +309,11 @@
                                     @endif
 
                                     <div>
-                                        <label class="block text-sm font-extrabold text-brand-950 mb-1.5">Durasi (SLA) <span class="text-red-500">*</span></label>
-                                        <select wire:model.live="items.{{ $index }}.duration_id"
-                                                class="oc-field w-full px-4 py-3 text-base border border-ice-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500">
-                                            <option value="">— Pilih Durasi —</option>
-                                            @foreach($durations as $d)
-                                                <option value="{{ $d['id'] }}">{{ $d['name'] }} (+{{ $d['days'] }} hari) · ×{{ rtrim(rtrim(number_format($d['multiplier'], 2, '.', ''), '0'), '.') }}</option>
-                                            @endforeach
-                                        </select>
-                                        @error('items.' . $index . '.duration_id') <p class="mt-1.5 text-sm font-semibold text-red-600">{{ $message }}</p> @enderror
+                                    <label class="block text-sm font-extrabold text-brand-950 mb-1.5">Durasi</label>
+                                        <div class="w-full px-4 py-3 text-base border border-ice-200 rounded-xl bg-ice-50 text-gray-500 flex items-center gap-2">
+                                            <span class="text-brand-600 shrink-0">{!! $oic('clock', 'w-4 h-4') !!}</span>
+                                            Flat — estimasi di panel bawah
+                                        </div>
                                     </div>
                                     <div>
                                         <label class="block text-sm font-extrabold text-brand-950 mb-1.5">Jumlah (Qty) <span class="text-red-500">*</span></label>
@@ -377,14 +373,57 @@
                                 </div>
                             </div>
                         @endforeach
-                    </div>
-
+                    </div> 
                     <button type="button" wire:click="addItem"
-                            class="mt-5 w-full inline-flex items-center justify-center gap-2 py-3.5 rounded-2xl border-2 border-dashed border-brand-300 text-brand-700 text-base font-extrabold hover:bg-brand-50 hover:border-brand-500 transition-all">
+                        class="mt-5 w-full inline-flex items-center justify-center gap-2 py-3.5 rounded-2xl border-2 border-dashed border-brand-300 text-brand-700 text-base font-extrabold hover:bg-brand-50 hover:border-brand-500 transition-all">
                         {!! $oic('plus', 'w-5 h-5') !!} Tambah Item Lain
                     </button>
-                </div>
-            </section>
+
+                    {{-- ESTIMASI PENGERJAAN (FLAT) --}}
+                    <div class="mt-6 rounded-2xl border border-ice-200 bg-ice-50/60 overflow-hidden">
+                        <div class="px-5 py-4 flex flex-wrap items-center gap-3 border-b border-ice-200 bg-white">
+                            <span class="w-10 h-10 rounded-xl bg-brand-600 text-signal-300 flex items-center justify-center shrink-0">{!! $oic('clock', 'w-5 h-5') !!}</span>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-base font-extrabold text-brand-950">Estimasi Pengerjaan</p>
+                                <p class="text-xs text-gray-500">Flat — tanpa kategori & tanpa pengali harga. Berlaku untuk seluruh pesanan.</p>
+                            </div>
+                            <span class="px-3 py-1 rounded-full bg-signal-400 text-brand-950 text-[11px] font-extrabold uppercase tracking-wider">Flat</span>
+                        </div>
+                        <div class="p-5 grid grid-cols-1 lg:grid-cols-3 gap-4">
+                            <div class="rounded-xl bg-white border border-ice-200 p-4">
+                                <label class="block text-sm font-extrabold text-brand-950 mb-2">Perkiraan hari kerja <span class="text-red-500">*</span></label>
+                                <div class="flex items-stretch gap-2">
+                                    <button type="button" wire:click="bumpEta(-0.5)" class="w-11 rounded-xl border border-ice-300 bg-ice-50 text-brand-700 text-lg font-extrabold hover:bg-ice-100 transition-colors" aria-label="Kurangi hari">−</button>
+                                    <input type="number" step="0.5" min="0.5" max="60" wire:model.live.debounce.300ms="estimatedWorkDays"
+                                        class="oc-field flex-1 min-w-0 px-3 py-2.5 text-center text-lg font-extrabold tabular-nums border border-ice-300 rounded-xl bg-white text-brand-950 focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500">
+                                    <button type="button" wire:click="bumpEta(0.5)" class="w-11 rounded-xl border border-ice-300 bg-ice-50 text-brand-700 text-lg font-extrabold hover:bg-ice-100 transition-colors" aria-label="Tambah hari">+</button>
+                                </div>
+                                <div class="mt-3 flex flex-wrap gap-1.5">
+                                    @foreach(['1','2','3','5','7'] as $q)
+                                        <button type="button" wire:click="$set('estimatedWorkDays','{{ $q }}')"
+                                            class="px-3 py-1 rounded-full text-xs font-extrabold tabular-nums transition-colors {{ (string) $estimatedWorkDays === $q ? 'bg-brand-600 text-signal-300' : 'bg-ice-100 text-brand-700 hover:bg-ice-200' }}">{{ $q }} hr</button>
+                                    @endforeach
+                                </div>
+                                @error('estimatedWorkDays') <p class="mt-2 text-sm font-semibold text-red-600">{{ $message }}</p> @enderror
+                            </div>
+                            <div class="rounded-xl bg-white border border-ice-200 p-4">
+                                <p class="text-[10px] font-bold uppercase tracking-[.18em] text-gray-400">Antrian saat ini</p>
+                                <p class="mt-2 text-2xl font-extrabold text-brand-950 tabular-nums">{{ $queueInfo['count'] ?? 0 }} <span class="text-sm font-bold text-gray-500">pesanan</span></p>
+                                <p class="mt-1 text-sm text-gray-500">Beban ±<b class="text-brand-700 tabular-nums">{{ $queueInfo['days'] ?? 0 }} hari kerja</b></p>
+                                <p class="mt-3 text-xs text-gray-500">Slot bebas mulai <b class="text-brand-700">{{ isset($queueInfo['next_free']) ? \Carbon\Carbon::parse($queueInfo['next_free'])->translatedFormat('d M Y') : '—' }}</b></p>
+                            </div>
+                            <div class="rounded-xl bg-brand-600 text-white p-4 relative overflow-hidden">
+                                <div class="forest-dots absolute inset-0 opacity-30"></div>
+                                <div class="relative">
+                                    <p class="text-[10px] font-bold uppercase tracking-[.18em] text-signal-300 flex items-center gap-2">Perkiraan selesai <span class="w-1.5 h-1.5 rounded-full bg-signal-400 animate-pulse"></span></p>
+                                    <p class="mt-2 text-2xl font-extrabold tabular-nums text-signal-300">{{ $etaPreview ?: '—' }}</p>
+                                    <p class="mt-1 text-xs text-emerald-100/75">Otomatis: antrian + hari kerja. Bisa direvisi CS / Produksi di Jadwal &amp; Estimasi.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    </div>
+                    </section>
 
             {{-- 03 PENGIRIMAN --}}
             <section class="relative overflow-hidden rounded-[2rem] bg-white border border-ice-200 shadow-sm oc-rise">
@@ -525,11 +564,15 @@
                                 <span class="text-emerald-100/60">Harga master</span>
                                 <span class="font-bold tabular-nums">Rp {{ number_format($estimated_price, 0, ',', '.') }}</span>
                             </div>
+                            <div class="flex items-start justify-between gap-3">
+                                <span class="text-emerald-100/60">Estimasi</span>
+                                <span class="font-bold text-right tabular-nums">{{ $estimatedWorkDays }} hari · {{ $etaPreview ?: '—' }}</span>
+                            </div>
                             @if($total_duration_fee > 0)
-                                <div class="flex justify-between gap-3 text-signal-300">
-                                    <span>Biaya percepatan</span>
-                                    <span class="font-bold tabular-nums">+ Rp {{ number_format($total_duration_fee, 0, ',', '.') }}</span>
-                                </div>
+                            <div class="flex justify-between gap-3 text-signal-300">
+                                <span>Biaya percepatan</span>
+                                <span class="font-bold tabular-nums">+ Rp {{ number_format($total_duration_fee, 0, ',', '.') }}</span>
+                            </div>
                             @endif
                         </div>
 
@@ -586,4 +629,4 @@
             </div>
         </div>
     </form>
-</div>
+

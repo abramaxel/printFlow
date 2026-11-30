@@ -86,7 +86,8 @@
     if ($g) $groups[] = ['title' => 'Transaksi', 'items' => $g];
 
     $g = [];
-    if ($isWarehouse && Route::has('admin.production')) $g[] = ['n' => 'admin.production', 'label' => 'Antrian Produksi', 'icon' => 'printer', 'badge' => $counts['queue'], 'tone' => 'info', 'active' => $on('admin.production')];
+    if ($isWarehouse && Route::has('admin.production')) $g[] = ['n' => 'admin.production', 'label' => 'Antrian Produksi', 'icon' => 'printer', 'badge' => $counts['queue'], 'tone' => 'info',  'active' => $on('admin.production') && !request()->routeIs('admin.production.eta')];
+    if (($isFront || $isWarehouse) && Route::has('admin.production.eta')) $g[] = ['n' => 'admin.production.eta', 'label' => 'Jadwal & Estimasi', 'icon' => 'clock', 'badge' => 0, 'tone' => 'info', 'active' => $on('admin.production.eta')];
     if ($isWarehouse && $rBom) $g[] = ['n' => $rBom, 'label' => 'BOM Layanan', 'icon' => 'flask', 'badge' => 0, 'tone' => 'info', 'active' => $on($rBom)];
     if ($isWarehouse && Route::has('admin.production.requests')) $g[] = ['n' => 'admin.production.requests', 'label' => 'Ajukan PR', 'icon' => 'send', 'badge' => $counts['pr'], 'tone' => 'warning', 'active' => $on('admin.production.requests')];
     if ($g) $groups[] = ['title' => 'Produksi', 'items' => $g];

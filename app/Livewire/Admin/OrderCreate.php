@@ -48,6 +48,10 @@ class OrderCreate extends Component
 
     /* ---------- Kalkulator ---------- */
     public float $estimated_price = 0;
+    /* - Estimasi flat (pengganti Durasi SLA) - */
+    public string $estimatedWorkDays = '3';
+    public array $queueInfo = [];
+    public string $etaPreview = '';
     public float $total_duration_fee = 0;
     public float $discount = 0;
     public float $discount_percentage = 0;
@@ -249,11 +253,12 @@ class OrderCreate extends Component
 
     public function addItem(): void
     {
-        $normal = collect($this->durations)->firstWhere('name', 'Normal') ?? ($this->durations[0] ?? null);
+        // Legacy durasi di-hold: tidak ada lagi kategori per item.
+        // $normal = collect($this->durations)->firstWhere('name', 'Normal') ?? ($this->durations[0] ?? null);
 
         $this->items[] = [
             'category_id' => '', 'service_id' => '', 'material_id' => '', 'size_id' => '',
-            'duration_id' => $normal['id'] ?? null, 'quantity' => 1, 'notes' => '', 'design_files' => [],
+            'duration_id' => null, 'quantity' => 1, 'notes' => '', 'design_files' => [],
         ];
         $this->calculateEstimatedPrice();
     }
@@ -318,7 +323,8 @@ class OrderCreate extends Component
 
     private function multiplierFor($durationId): float
     {
-        foreach ($this->durations as $d) if ((int) $d['id'] === (int) $durationId) return (float) $d['multiplier'];
+        // Flat: pengali durasi dinonaktifkan (legacy di-hold).
+        // foreach ($this->durations as $d) if ((int) $d['id'] === (int) $durationId) return (float) $d['multiplier'];
         return 1.0;
     }
 
@@ -333,23 +339,16 @@ class OrderCreate extends Component
 
     public function calculateEstimatedPrice(): void
     {
-        $this->estimated_price = 0;
-        $this->total_duration_fee = 0;
-
-        foreach ($this->items as $item) {
-            $base = $this->lineBase($item);
-            if ($base <= 0) continue;
-            $fee = round($base * ($this->multiplierFor($item['duration_id'] ?? null) - 1), 2);
-            $this->estimated_price += $base + $fee;
-            $this->total_duration_fee += $fee;
+        $total = 0.0;
+        foreach ($this->items as $i => $item) {
+            $total += $this->getItemSubtotal($i);
         }
-
-        $this->estimated_price = round($this->estimated_price, 2);
-        $this->total_duration_fee = round($this->total_duration_fee, 2);
+        $this->estimated_price = round($total, 2);
+        $this->total_duration_fee = 0.0;
         $this->final_price_input = $this->estimated_price;
         $this->discount = 0;
         $this->discount_percentage = 0;
-        $this->refreshDiscountView();
+        if (method_exists($this, 'refreshDiscountView')) $this->refreshDiscountView();
     }
 
     private function refreshDiscountView(): void
@@ -373,10 +372,15 @@ class OrderCreate extends Component
     public function getItemSubtotal($index): float
     {
         $item = $this->items[$index] ?? null;
-        if (!$item) return 0;
-        $base = $this->lineBase($item);
-        if ($base <= 0) return 0;
-        return round($base + round($base * ($this->multiplierFor($item['duration_id'] ?? null) - 1), 2), 2);
+        if (!$item || empty($item['service_id']) || empty($item['material_id']) || empty($item['size_id'])) return 0.0;
+        $service = Service::find($item['service_id']);
+        $material = Material::find($item['material_id']);
+        $size = Size::find($item['size_id']);
+        if (!$service || !$material || !$size) return 0.0;
+        $base = ((float) ($service->price_per_m2 ?? 0) + (float) ($material->price_per_m2 ?? 0))
+            * (float) ($size->area_m2 ?? 0)
+            * max(1, (int) ($item['quantity'] ?? 1));
+        return round($base, 2);
     }
 
     public function formatRupiah($angka): string
@@ -439,7 +443,7 @@ class OrderCreate extends Component
             'items.*.service_id'     => 'required|exists:services,id',
             'items.*.material_id'    => 'required|exists:materials,id',
             'items.*.size_id'        => 'required|exists:sizes,id',
-            'items.*.duration_id'    => 'required|exists:processing_durations,id',
+            'estimatedWorkDays'      => 'required|numeric|min:0.5|max:60',
             'items.*.quantity'       => 'required|integer|min:1',
             'items.*.notes'          => 'nullable|string|max:300',
             'items.*.design_files.*' => 'nullable|file|mimes:jpg,jpeg,png,pdf,zip|max:20480',
@@ -562,17 +566,15 @@ class OrderCreate extends Component
                     $service  = Service::find($it['service_id']);
                     $material = Material::find($it['material_id']);
                     $size     = Size::find($it['size_id']);
-                    $duration = ProcessingDuration::find($it['duration_id'] ?? null);
-                    if (!$service || !$material || !$size || !$duration) continue;
+                    if (!$service || !$material || !$size) continue;
 
                     $qty  = max(1, (int) $it['quantity']);
                     $base = (($service->price_per_m2 ?? 0) + ($material->price_per_m2 ?? 0)) * ($size->area_m2 ?? 0) * $qty;
-                    $mult = (float) $duration->multiplier;
-                    $fee  = round($base * ($mult - 1), 2);
-                    $sub  = round($base + $fee, 2);
-
+                    $mult = 1.0;
+                    $fee = 0.0;
+                    $sub = round($base, 2);
                     $totalMaster += $sub;
-                    $maxDays = max($maxDays, (int) $duration->days);
+                    $maxDays = max($maxDays, (int) ceil((float) $this->estimatedWorkDays));
 
                     $paths = [];
                     foreach (($it['design_files'] ?? []) as $file) {
@@ -580,7 +582,7 @@ class OrderCreate extends Component
                     }
 
                     $rows[] = [
-                        'service' => $service, 'material' => $material, 'size' => $size, 'duration' => $duration,
+                        'service' => $service, 'material' => $material, 'size' => $size,
                         'quantity' => $qty, 'area_m2' => round(($size->area_m2 ?? 0) * $qty, 4),
                         'multiplier' => $mult, 'fee' => $fee, 'subtotal' => $sub,
                         'notes' => $it['notes'] ?? '', 'files' => $paths,
@@ -603,6 +605,7 @@ class OrderCreate extends Component
                         ? trim($this->shipping_address . ($this->shipping_detail !== '' ? "\nPatokan: " . trim($this->shipping_detail) : ''))
                         : null,
                     'deadline_date' => $maxDays > 0 ? now()->addDays($maxDays)->toDateString() : null,
+                    'estimated_work_days' => max(0.5, min(60, (float) $this->estimatedWorkDays)),
                     'notes' => $this->global_notes,
                 ]);
 
@@ -617,11 +620,11 @@ class OrderCreate extends Component
                         'service_id' => $d['service']->id,
                         'material_id' => $d['material']->id,
                         'size_id' => $d['size']->id,
-                        'duration_id' => $d['duration']->id,
-                        'duration_multiplier' => $d['multiplier'],
-                        'duration_name' => $d['duration']->name,
-                        'duration_days' => (int) $d['duration']->days,
-                        'duration_fee' => $d['fee'],
+                        'duration_id' => \App\Models\ProcessingDuration::query()->orderBy('id')->value('id'),
+                        'duration_multiplier' => 1.00,
+                        'duration_name' => 'Flat',
+                        'duration_days' => (int) ceil((float) $this->estimatedWorkDays),
+                        'duration_fee' => 0,
                         'quantity' => $d['quantity'],
                         'area_m2' => $d['area_m2'],
                         'unit_price_service' => $d['service']->price_per_m2 ?? 0,
@@ -658,8 +661,35 @@ class OrderCreate extends Component
         return redirect()->route('admin.orders.show', $order->id);
     }
 
+    public function bumpEta(float $delta): void
+    {
+        $v = (float) $this->estimatedWorkDays + $delta;
+        $this->estimatedWorkDays = (string) max(0.5, min(60, round($v * 2) / 2));
+    }
+
+    private function etaPreviewDate(float $days): string
+    {
+        $days = max(0.5, min(60, $days));
+        $start = !empty($this->queueInfo['next_free'])
+            ? \Carbon\Carbon::parse($this->queueInfo['next_free'])
+            : now();
+        $wd = config('printflow.eta_workdays', [1, 2, 3, 4, 5, 6]);
+        $d = $start->copy()->startOfDay();
+        $n = (int) ceil($days);
+        for ($i = 0; $i < $n; $i++) {
+            do { $d->addDay(); } while (!in_array($d->dayOfWeek, $wd, true));
+        }
+        return $d->translatedFormat('d M Y');
+    }
+
     public function render()
     {
+        if (class_exists(\App\Services\ProductionScheduler::class)) {
+            $this->queueInfo = app(\App\Services\ProductionScheduler::class)->queueLoad();
+        } else {
+            $this->queueInfo = ['count' => 0, 'days' => 0, 'next_free' => now()->toDateString()];
+        }
+        $this->etaPreview = $this->etaPreviewDate((float) $this->estimatedWorkDays);
         return view('livewire.admin.order-create');
     }
-}
+    }
