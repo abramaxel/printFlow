@@ -7,19 +7,26 @@ use Illuminate\Database\Eloquent\Model;
 class PurchaseRequest extends Model
 {
     protected $fillable = [
-        'pr_number', 'material_id', 'requested_quantity', 'unit',
-        'estimated_cost', 'urgency', 'reason', 'status',
+        'pr_number', 'material_id', 'requested_quantity', 'approved_quantity', 'received_quantity',
+        'unit', 'estimated_cost', 'urgency', 'reason', 'status',
         'requested_by', 'approved_by', 'approved_at',
-        'needed_by_date', 'notes',
+        'needed_by_date', 'estimated_arrival_date',
+        'rejection_reason', 'cancellation_reason', 'shortage_note',
+        'self_approved', 'has_override', 'notes',
     ];
 
     protected $casts = [
-        'requested_quantity' => 'decimal:4',
-        'estimated_cost' => 'decimal:2',
-        'approved_at' => 'datetime',
-        'needed_by_date' => 'date',
+        'requested_quantity'     => 'decimal:4',
+        'approved_quantity'      => 'decimal:4',
+        'received_quantity'      => 'decimal:4',
+        'estimated_cost'         => 'decimal:2',
+        'approved_at'            => 'datetime',
+        'needed_by_date'         => 'date',
+        'estimated_arrival_date' => 'date',
+        'self_approved'          => 'boolean',
+        'has_override'           => 'boolean',
     ];
-
+    
     public function material()
     {
         return $this->belongsTo(Material::class);

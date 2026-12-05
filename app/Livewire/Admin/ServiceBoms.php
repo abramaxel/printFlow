@@ -8,6 +8,8 @@ use Livewire\Attributes\Title;
 use App\Models\Service;
 use App\Models\Material;
 use App\Models\Category;
+use App\Models\ServiceBomItem;
+use App\Models\DecisionOverride;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -26,6 +28,13 @@ class ServiceBoms extends Component
     public bool $bomActive = true;
     public int $bomVersion = 0;
     public bool $bomExists = false;
+
+    /** UC-06: versi aktif terkunci; perubahan melahirkan versi baru. */
+    public ?int $bomId = null;
+    public bool $bomLocked = false;
+    public bool $revisionMode = false;
+    public array $versions = [];
+    public string $deactivateReason = '';
 
     public string $simArea = '1';
     public string $simQty = '1';
@@ -85,6 +94,7 @@ class ServiceBoms extends Component
             'qty'      => $qty,
             'scrap'    => $this->pick($i, ['scrap_percentage', 'scrap_allowance', 'scrap_percent', 'waste_percentage']),
             'unit'     => $this->pick($i, ['unit']),
+            'basis'    => $this->pick($i, ['basis_type']),
             'notes'    => $this->pick($i, ['notes', 'note', 'description']),
             'order'    => $this->pick($i, ['sort_order', 'position', 'order']),
             'optional' => $this->pick($i, ['is_optional', 'optional']),
@@ -92,10 +102,13 @@ class ServiceBoms extends Component
             'b_notes'  => $this->pick($b, ['notes', 'note', 'description']),
             'b_ver'    => $this->pick($b, ['version']),
             'b_name'   => $this->pick($b, ['name']),
+            'b_code'   => $this->pick($b, ['code']),
             'b_scrap'  => $this->pick($b, ['scrap_percentage', 'scrap_allowance']),
+            'b_dim'    => $this->pick($b, ['dimension_required']),
         ];
     }
 
+    /** Harga BELI untuk simulasi biaya; N = U - R untuk ketersediaan. */
     private function materials(): array
     {
         $out = [];
@@ -104,8 +117,8 @@ class ServiceBoms extends Component
                 'id'     => $m->id,
                 'name'   => (string) $m->name,
                 'unit'   => (string) ($m->unit ?? 'm²'),
-                'price'  => (float) ($m->price_per_m2 ?? $m->price ?? 0),
-                'net'    => round((float) $m->stock - (float) $m->stock_reserved, 4),
+                'price'  => (float) ($m->purchase_price ?: $m->price_per_m2 ?: 0),
+                'net'    => (float) $m->n,
                 'min'    => (float) ($m->minimum_stock ?? 0),
                 'active' => (bool) ($m->is_active ?? true),
             ];
@@ -124,6 +137,11 @@ class ServiceBoms extends Component
         $this->bomActive = true;
         $this->bomVersion = 0;
         $this->bomExists = false;
+        $this->bomId = null;
+        $this->bomLocked = false;
+        $this->revisionMode = false;
+        $this->versions = [];
+        $this->deactivateReason = '';
         $this->materialQuery = '';
         $this->materialMatches = [];
         $this->showCopy = false;
@@ -133,15 +151,32 @@ class ServiceBoms extends Component
 
         if (!($this->schema['ready'] ?? false)) return;
 
-        $bom = DB::table('service_boms')->where('service_id', $service->id)->first();
+        $all = DB::table('service_boms')->where('service_id', $service->id)
+            ->orderByDesc('version')->orderByDesc('id')->get();
+
+        foreach ($all as $v) {
+            $this->versions[] = [
+                'id' => (int) $v->id,
+                'version' => (int) ($v->version ?? 1),
+                'active' => $this->schema['b_active'] ? (bool) ($v->{$this->schema['b_active']} ?? false) : false,
+                'items' => (int) DB::table('service_bom_items')->where($this->schema['fk'], $v->id)->count(),
+                'created' => $v->created_at ? \Carbon\Carbon::parse($v->created_at)->format('d M Y, H:i') : null,
+            ];
+        }
+
+        // Pilih versi AKTIF; bila tidak ada, versi terbaru
+        $bom = $all->firstWhere($this->schema['b_active'] ?? 'is_active', true) ?: $all->first();
+
         if (!$bom) {
             $this->addItem();
             return;
         }
 
         $this->bomExists = true;
+        $this->bomId = (int) $bom->id;
         $this->bomVersion = (int) ($bom->version ?? 1);
-        if ($this->schema['b_active']) $this->bomActive = (bool) ($bom->{$this->schema['b_active']} ?? true);
+        $this->bomActive = $this->schema['b_active'] ? (bool) ($bom->{$this->schema['b_active']} ?? true) : true;
+        $this->bomLocked = $this->bomActive;   // versi aktif TIDAK boleh disunting
         if ($this->schema['b_notes']) $this->bomNotes = (string) ($bom->{$this->schema['b_notes']} ?? '');
 
         $orderCol = $this->schema['order'] ?: 'id';
@@ -150,11 +185,13 @@ class ServiceBoms extends Component
         $catalog = $this->materials();
         foreach ($rows as $r) {
             $mid = (int) $r->material_id;
+            $unit = (string) ($this->schema['unit'] ? ($r->{$this->schema['unit']} ?? '') : '') ?: ($catalog[$mid]['unit'] ?? 'm²');
             $this->items[] = [
                 'material_id' => $mid,
                 'qty'         => (float) ($r->{$this->schema['qty']} ?? 1),
                 'scrap'       => (float) ($this->schema['scrap'] ? ($r->{$this->schema['scrap']} ?? 0) : 0),
-                'unit'        => (string) ($this->schema['unit'] ? ($r->{$this->schema['unit']} ?? '') : '') ?: ($catalog[$mid]['unit'] ?? 'm²'),
+                'unit'        => $unit,
+                'basis'       => (string) ($this->schema['basis'] ? ($r->{$this->schema['basis']} ?? 'area') : 'area'),
                 'optional'    => (bool) ($this->schema['optional'] ? ($r->{$this->schema['optional']} ?? false) : false),
                 'notes'       => (string) ($this->schema['notes'] ? ($r->{$this->schema['notes']} ?? '') : ''),
             ];
@@ -164,19 +201,35 @@ class ServiceBoms extends Component
         $this->dispatch('bom-scroll-to-editor');
     }
 
+    /** UC-06: mulai revisi -> versi BARU, resep lama tetap tersimpan. */
+    public function startRevision(): void
+    {
+        if (!$this->serviceId) return;
+
+        $max = (int) DB::table('service_boms')->where('service_id', $this->serviceId)->max('version');
+        $this->bomVersion = $max + 1;
+        $this->bomLocked = false;
+        $this->revisionMode = true;
+        $this->bomActive = true;
+
+        session()->flash('bom_success', 'Mode revisi aktif. Perubahan akan disimpan sebagai versi ' . $this->bomVersion . '; versi lama tetap tersimpan.');
+    }
+
     public function addItem(): void
     {
-        $this->items[] = ['material_id' => '', 'qty' => 1, 'scrap' => 0, 'unit' => 'm²', 'optional' => false, 'notes' => ''];
+        $this->items[] = ['material_id' => '', 'qty' => 1, 'scrap' => 0, 'unit' => 'm²', 'basis' => 'area', 'optional' => false, 'notes' => ''];
     }
 
     public function removeItem($index): void
     {
+        if ($this->bomLocked) { session()->flash('bom_error', 'Versi aktif terkunci. Tekan "Revisi" untuk membuat versi baru.'); return; }
         unset($this->items[$index]);
         $this->items = array_values($this->items);
     }
 
     public function moveItem($index, $direction): void
     {
+        if ($this->bomLocked) return;
         $to = $direction === 'up' ? $index - 1 : $index + 1;
         if (!isset($this->items[$index]) || !isset($this->items[$to])) return;
         $tmp = $this->items[$index];
@@ -186,10 +239,19 @@ class ServiceBoms extends Component
 
     public function updatedItems($value, $key): void
     {
-        if (!str_ends_with((string) $key, '.material_id')) return;
-        $idx = (int) explode('.', (string) $key)[1];
-        $m = Material::find($this->items[$idx]['material_id'] ?? null);
-        if ($m) $this->items[$idx]['unit'] = (string) ($m->unit ?? 'm²');
+        $key = (string) $key;
+        $idx = (int) (explode('.', $key)[1] ?? 0);
+        if (!isset($this->items[$idx])) return;
+
+        if (str_ends_with($key, '.material_id')) {
+            $m = Material::find($this->items[$idx]['material_id'] ?? null);
+            if ($m) {
+                $unit = (string) ($m->unit ?? 'm²');
+                $this->items[$idx]['unit'] = $unit;
+                // pcs = komponen per unit; m2/liter = komponen per luas
+                $this->items[$idx]['basis'] = strtolower($unit) === 'pcs' ? 'unit' : 'area';
+            }
+        }
     }
 
     public function updatedMaterialQuery($value): void
@@ -206,14 +268,16 @@ class ServiceBoms extends Component
             ->orderBy('name')->limit(6)->get()
             ->map(fn($m) => [
                 'id' => $m->id, 'name' => (string) $m->name, 'unit' => (string) ($m->unit ?? 'm²'),
-                'price' => (float) ($m->price_per_m2 ?? 0),
-                'net' => round((float) $m->stock - (float) $m->stock_reserved, 4),
+                'price' => (float) ($m->purchase_price ?: $m->price_per_m2 ?: 0),
+                'net' => (float) $m->n,
                 'active' => (bool) ($m->is_active ?? true),
             ])->all();
     }
 
     public function attachMaterial($id): void
     {
+        if ($this->bomLocked) { session()->flash('bom_error', 'Versi aktif terkunci. Tekan "Revisi" dulu.'); return; }
+
         $m = Material::find($id);
         if (!$m) return;
 
@@ -229,13 +293,13 @@ class ServiceBoms extends Component
             if (empty($it['material_id'])) { $blank = $i; break; }
         }
 
+        $unit = (string) ($m->unit ?? 'm²');
         $row = [
             'material_id' => (int) $m->id,
-            'qty' => 1,
-            'scrap' => 0,
-            'unit' => (string) ($m->unit ?? 'm²'),
-            'optional' => false,
-            'notes' => '',
+            'qty' => 1, 'scrap' => 0,
+            'unit' => $unit,
+            'basis' => strtolower($unit) === 'pcs' ? 'unit' : 'area',
+            'optional' => false, 'notes' => '',
         ];
 
         if ($blank !== null) $this->items[$blank] = $row;
@@ -247,12 +311,13 @@ class ServiceBoms extends Component
 
     public function save(): void
     {
-        if (!$this->serviceId) {
-            $this->addError('service', 'Pilih layanan terlebih dahulu.');
-            return;
-        }
+        if (!$this->serviceId) { $this->addError('service', 'Pilih layanan terlebih dahulu.'); return; }
         if (!($this->schema['ready'] ?? false)) {
             session()->flash('bom_error', 'Skema BOM belum siap. Jalankan php artisan migrate.');
+            return;
+        }
+        if ($this->bomLocked) {
+            session()->flash('bom_error', 'Versi aktif tidak boleh disunting. Tekan "Revisi" untuk membuat versi baru.');
             return;
         }
 
@@ -261,11 +326,7 @@ class ServiceBoms extends Component
             if (empty($it['material_id'])) continue;
             $clean[] = $it;
         }
-
-        if (empty($clean)) {
-            $this->addError('items', 'Resep harus punya minimal satu bahan.');
-            return;
-        }
+        if (empty($clean)) { $this->addError('items', 'Resep harus punya minimal satu bahan.'); return; }
 
         $this->items = array_values($clean);
 
@@ -273,6 +334,7 @@ class ServiceBoms extends Component
             'items.*.material_id' => 'required|integer|exists:materials,id',
             'items.*.qty'         => 'required|numeric|min:0.0001|max:100000',
             'items.*.scrap'       => 'nullable|numeric|min:0|max:100',
+            'items.*.basis'       => 'required|in:area,unit',
             'items.*.notes'       => 'nullable|string|max:255',
             'bomNotes'            => 'nullable|string|max:500',
         ], [
@@ -280,6 +342,7 @@ class ServiceBoms extends Component
             'items.*.qty.required'         => 'Kebutuhan per satuan wajib diisi.',
             'items.*.qty.min'              => 'Kebutuhan harus lebih dari 0.',
             'items.*.scrap.max'            => 'Scrap maksimal 100%.',
+            'items.*.basis.in'             => 'Basis komponen harus area atau unit.',
         ]);
 
         $seen = [];
@@ -296,75 +359,85 @@ class ServiceBoms extends Component
         if (!$service) return;
 
         try {
-            DB::transaction(function () use ($service) {
-                $existing = DB::table('service_boms')->where('service_id', $service->id)->first();
-
-                $data = ['updated_at' => now()];
-                if ($this->schema['b_name']) $data[$this->schema['b_name']] = 'Resep ' . $service->name;
-                if ($this->schema['b_active']) $data[$this->schema['b_active']] = $this->bomActive;
-                if ($this->schema['b_notes']) $data[$this->schema['b_notes']] = trim($this->bomNotes) ?: null;
-                if ($this->schema['b_ver']) $data[$this->schema['b_ver']] = ((int) ($existing->version ?? 0)) + 1;
-
-                if ($existing) {
-                    DB::table('service_boms')->where('id', $existing->id)->update($data);
-                    $bomId = $existing->id;
-                } else {
-                    $data['service_id'] = $service->id;
-                    $data['created_at'] = now();
-                    if ($this->schema['b_ver']) $data[$this->schema['b_ver']] = 1;
-                    $bomId = DB::table('service_boms')->insertGetId($data);
+            $newId = DB::transaction(function () use ($service) {
+                // UC-06: satu versi aktif per layanan -> nonaktifkan dulu
+                if ($this->schema['b_active']) {
+                    DB::table('service_boms')->where('service_id', $service->id)
+                        ->update([$this->schema['b_active'] => false, 'updated_at' => now()]);
                 }
 
-                DB::table('service_bom_items')->where($this->schema['fk'], $bomId)->delete();
+                $version = ((int) DB::table('service_boms')->where('service_id', $service->id)->max('version')) + 1;
 
+                $data = ['service_id' => $service->id, 'created_at' => now(), 'updated_at' => now()];
+                if ($this->schema['b_name'])   $data[$this->schema['b_name']] = 'Resep ' . $service->name;
+                if ($this->schema['b_code'])   $data[$this->schema['b_code']] = 'BOM-' . $service->id . '-v' . $version;
+                if ($this->schema['b_active']) $data[$this->schema['b_active']] = true;
+                if ($this->schema['b_notes'])  $data[$this->schema['b_notes']] = trim($this->bomNotes) ?: null;
+                if ($this->schema['b_ver'])    $data[$this->schema['b_ver']] = $version;
+
+                // BARIS BARU — versi lama tidak disentuh
+                $bomId = DB::table('service_boms')->insertGetId($data);
+
+                $itemCols = Schema::getColumnListing('service_bom_items');
                 foreach ($this->items as $i => $it) {
                     $row = [
                         $this->schema['fk'] => $bomId,
                         'material_id' => (int) $it['material_id'],
                         $this->schema['qty'] => round((float) $it['qty'], 4),
                     ];
-                    if ($this->schema['scrap']) $row[$this->schema['scrap']] = round((float) ($it['scrap'] ?? 0), 2);
-                    if ($this->schema['unit']) $row[$this->schema['unit']] = (string) ($it['unit'] ?: 'm2');
+                    if ($this->schema['scrap'])    $row[$this->schema['scrap']] = round((float) ($it['scrap'] ?? 0), 2);
+                    if ($this->schema['unit'])     $row[$this->schema['unit']] = (string) ($it['unit'] ?: 'm2');
+                    if ($this->schema['basis'])    $row[$this->schema['basis']] = (string) ($it['basis'] ?: 'area');
                     if ($this->schema['optional']) $row[$this->schema['optional']] = (bool) ($it['optional'] ?? false);
-                    if ($this->schema['order']) $row[$this->schema['order']] = $i;
-                    if ($this->schema['notes']) $row[$this->schema['notes']] = trim((string) ($it['notes'] ?? '')) ?: null;
-                    if (in_array('created_at', Schema::getColumnListing('service_bom_items'), true)) {
-                        $row['created_at'] = now();
-                        $row['updated_at'] = now();
-                    }
+                    if ($this->schema['order'])    $row[$this->schema['order']] = $i;
+                    if ($this->schema['notes'])    $row[$this->schema['notes']] = trim((string) ($it['notes'] ?? '')) ?: null;
+                    if (in_array('created_at', $itemCols, true)) { $row['created_at'] = now(); $row['updated_at'] = now(); }
                     DB::table('service_bom_items')->insert($row);
                 }
+
+                return $bomId;
             });
+
+            $this->bomId = (int) $newId;
+            $this->bomExists = true;
+            $this->bomLocked = true;
+            $this->revisionMode = false;
+            $this->selectService($this->serviceId);
+            session()->flash('bom_success', 'Resep ' . $service->name . ' disimpan sebagai versi ' . $this->bomVersion . ' (' . count($this->items) . ' bahan). Versi lama tetap tersimpan.');
         } catch (\Throwable $e) {
             session()->flash('bom_error', 'Gagal menyimpan resep: ' . $e->getMessage());
-            return;
         }
-
-        $this->bomExists = true;
-        $this->bomVersion++;
-        session()->flash('bom_success', 'Resep ' . $service->name . ' disimpan (' . count($this->items) . ' bahan).');
     }
 
+    /** UC-06: tidak ada hapus fisik resep — hanya nonaktifkan, wajib alasan. */
     public function deleteBom(): void
     {
         if (!$this->serviceId || !($this->schema['ready'] ?? false)) return;
 
-        $bom = DB::table('service_boms')->where('service_id', $this->serviceId)->first();
-        if (!$bom) return;
+        $reason = trim($this->deactivateReason);
+        if ($reason === '') {
+            session()->flash('bom_error', 'Resep tidak dapat dihapus. Isi alasan bila ingin MENONAKTIFKAN resep aktif.');
+            return;
+        }
 
-        DB::transaction(function () use ($bom) {
-            DB::table('service_bom_items')->where($this->schema['fk'], $bom->id)->delete();
-            DB::table('service_boms')->where('id', $bom->id)->delete();
-        });
+        $bom = DB::table('service_boms')->where('service_id', $this->serviceId)
+            ->where($this->schema['b_active'] ?? 'is_active', true)->first();
+        if (!$bom) { session()->flash('bom_warning', 'Tidak ada resep aktif untuk dinonaktifkan.'); return; }
 
-        $this->bomExists = false;
-        $this->bomVersion = 0;
-        $this->bomNotes = '';
-        $this->bomActive = true;
-        $this->items = [];
-        $this->addItem();
+        DB::table('service_boms')->where('id', $bom->id)->update([
+            ($this->schema['b_active'] ?? 'is_active') => false,
+            'updated_at' => now(),
+        ]);
 
-        session()->flash('bom_success', 'Resep dihapus. Layanan ini kembali tanpa BOM.');
+        DecisionOverride::record(
+            'bom', 'ServiceBom', (int) $bom->id, 'BOM_DEACTIVATED',
+            'Resep aktif dinonaktifkan tanpa pengganti.', $reason,
+            ['service_id' => $this->serviceId, 'version' => $bom->version ?? null]
+        );
+
+        $this->deactivateReason = '';
+        $this->selectService($this->serviceId);
+        session()->flash('bom_success', 'Resep dinonaktifkan. Riwayat versi tetap tersimpan untuk jejak pesanan.');
     }
 
     public function openCopy(): void
@@ -394,35 +467,28 @@ class ServiceBoms extends Component
         }
 
         $rows = array_values(array_filter($this->items, fn($it) => !empty($it['material_id'])));
-        if (empty($rows)) {
-            $this->addError('copy', 'Resep sumber masih kosong.');
-            return;
-        }
+        if (empty($rows)) { $this->addError('copy', 'Resep sumber masih kosong.'); return; }
 
         $target = Service::find($this->copyTargetId);
         if (!$target) return;
 
         try {
             DB::transaction(function () use ($target, $rows) {
-                $existing = DB::table('service_boms')->where('service_id', $target->id)->first();
-
-                $data = ['updated_at' => now()];
-                if ($this->schema['b_name']) $data[$this->schema['b_name']] = 'Resep ' . $target->name;
-                if ($this->schema['b_active']) $data[$this->schema['b_active']] = true;
-                if ($this->schema['b_notes']) $data[$this->schema['b_notes']] = trim($this->bomNotes) ?: null;
-                if ($this->schema['b_ver']) $data[$this->schema['b_ver']] = ((int) ($existing->version ?? 0)) + 1;
-
-                if ($existing) {
-                    DB::table('service_boms')->where('id', $existing->id)->update($data);
-                    $bomId = $existing->id;
-                } else {
-                    $data['service_id'] = $target->id;
-                    $data['created_at'] = now();
-                    if ($this->schema['b_ver']) $data[$this->schema['b_ver']] = 1;
-                    $bomId = DB::table('service_boms')->insertGetId($data);
+                if ($this->schema['b_active']) {
+                    DB::table('service_boms')->where('service_id', $target->id)
+                        ->update([$this->schema['b_active'] => false, 'updated_at' => now()]);
                 }
 
-                DB::table('service_bom_items')->where($this->schema['fk'], $bomId)->delete();
+                $version = ((int) DB::table('service_boms')->where('service_id', $target->id)->max('version')) + 1;
+
+                $data = ['service_id' => $target->id, 'created_at' => now(), 'updated_at' => now()];
+                if ($this->schema['b_name'])   $data[$this->schema['b_name']] = 'Resep ' . $target->name;
+                if ($this->schema['b_code'])   $data[$this->schema['b_code']] = 'BOM-' . $target->id . '-v' . $version;
+                if ($this->schema['b_active']) $data[$this->schema['b_active']] = true;
+                if ($this->schema['b_notes'])  $data[$this->schema['b_notes']] = trim($this->bomNotes) ?: null;
+                if ($this->schema['b_ver'])    $data[$this->schema['b_ver']] = $version;
+
+                $bomId = DB::table('service_boms')->insertGetId($data);
 
                 $itemCols = Schema::getColumnListing('service_bom_items');
                 foreach ($rows as $i => $it) {
@@ -431,11 +497,12 @@ class ServiceBoms extends Component
                         'material_id' => (int) $it['material_id'],
                         $this->schema['qty'] => round((float) $it['qty'], 4),
                     ];
-                    if ($this->schema['scrap']) $row[$this->schema['scrap']] = round((float) ($it['scrap'] ?? 0), 2);
-                    if ($this->schema['unit']) $row[$this->schema['unit']] = (string) ($it['unit'] ?: 'm2');
+                    if ($this->schema['scrap'])    $row[$this->schema['scrap']] = round((float) ($it['scrap'] ?? 0), 2);
+                    if ($this->schema['unit'])     $row[$this->schema['unit']] = (string) ($it['unit'] ?: 'm2');
+                    if ($this->schema['basis'])    $row[$this->schema['basis']] = (string) ($it['basis'] ?: 'area');
                     if ($this->schema['optional']) $row[$this->schema['optional']] = (bool) ($it['optional'] ?? false);
-                    if ($this->schema['order']) $row[$this->schema['order']] = $i;
-                    if ($this->schema['notes']) $row[$this->schema['notes']] = trim((string) ($it['notes'] ?? '')) ?: null;
+                    if ($this->schema['order'])    $row[$this->schema['order']] = $i;
+                    if ($this->schema['notes'])    $row[$this->schema['notes']] = trim((string) ($it['notes'] ?? '')) ?: null;
                     if (in_array('created_at', $itemCols, true)) { $row['created_at'] = now(); $row['updated_at'] = now(); }
                     DB::table('service_bom_items')->insert($row);
                 }
@@ -447,7 +514,7 @@ class ServiceBoms extends Component
 
         $name = $target->name;
         $this->closeCopy();
-        session()->flash('bom_success', 'Resep disalin ke ' . $name . '.');
+        session()->flash('bom_success', 'Resep disalin ke ' . $name . ' sebagai versi baru.');
     }
 
     public function clearFilters(): void
@@ -468,7 +535,10 @@ class ServiceBoms extends Component
         $bomMap = collect();
         $countMap = collect();
         if ($ready) {
-            $bomMap = DB::table('service_boms')->get()->keyBy('service_id');
+            // hanya versi AKTIF yang dihitung sebagai "punya BOM"
+            $bomMap = DB::table('service_boms')
+                ->where($this->schema['b_active'] ?? 'is_active', true)
+                ->orderByDesc('version')->get()->unique('service_id')->keyBy('service_id');
             $countMap = DB::table('service_bom_items')
                 ->selectRaw($this->schema['fk'] . ' as bom_id, COUNT(*) as c')
                 ->groupBy($this->schema['fk'])
@@ -496,7 +566,8 @@ class ServiceBoms extends Component
                 'active' => (bool) ($s->is_active ?? true),
                 'has_bom' => (bool) $bom,
                 'items' => $count,
-                'bom_active' => $bom && $this->schema['b_active'] ? (bool) ($bom->{$this->schema['b_active']} ?? true) : true,
+                'bom_active' => (bool) $bom,
+                'version' => $bom ? (int) ($bom->version ?? 1) : 0,
             ];
         }
 
@@ -536,22 +607,33 @@ class ServiceBoms extends Component
                         'category_id' => $s->category_id,
                         'price' => (float) ($s->price_per_m2 ?? 0),
                         'active' => (bool) ($s->is_active ?? true),
-                        'has_bom' => $this->bomExists, 'items' => count($this->items), 'bom_active' => $this->bomActive,
+                        'has_bom' => $this->bomExists, 'items' => count($this->items),
+                        'bom_active' => $this->bomActive, 'version' => $this->bomVersion,
                     ];
                 }
             }
 
             $area = max(0, (float) str_replace(',', '.', $this->simArea));
             $qty = max(0, (int) $this->simQty);
-            $factor = $area * $qty;
-            $simRevenue = round(($selected['price'] ?? 0) * $factor, 2);
+            $simRevenue = round(($selected['price'] ?? 0) * $area * $qty, 2);
 
             foreach ($this->items as $i => $it) {
                 $m = $catalog[$it['material_id']] ?? null;
                 $perUnit = (float) ($it['qty'] ?? 0);
                 $scrap = (float) ($it['scrap'] ?? 0);
-                $gross = round($perUnit * (1 + $scrap / 100), 6);
-                $need = round($gross * $factor, 4);
+                $basis = (string) ($it['basis'] ?? 'area');
+
+                // Persamaan 2.1 + pembulatan: pcs ceil, m2/liter 4 desimal
+                $tmp = new ServiceBomItem();
+                $tmp->forceFill([
+                    'quantity_per_unit' => $perUnit,
+                    'scrap_percentage' => $scrap,
+                    'unit' => (string) ($it['unit'] ?: 'm2'),
+                    'basis_type' => $basis,
+                ]);
+                $calc = $tmp->calculateRequirement($area * $qty, $qty);
+
+                $need = (float) $calc['gross_after_rounding'];
                 $cost = round($need * ($m['price'] ?? 0), 2);
                 $simTotalCost += $cost;
                 $short = $m ? ($need > $m['net'] + 0.0001) : false;
@@ -561,10 +643,12 @@ class ServiceBoms extends Component
                     'index' => $i,
                     'name' => $m['name'] ?? null,
                     'unit' => $m['unit'] ?? ($it['unit'] ?: 'm²'),
+                    'basis' => $basis,
                     'per_unit' => $perUnit,
                     'scrap' => $scrap,
-                    'gross' => $gross,
+                    'gross' => (float) $calc['gross_before_rounding'],
                     'need' => $need,
+                    'rounded' => (bool) $calc['rounding_applied'],
                     'price' => $m['price'] ?? 0,
                     'cost' => $cost,
                     'net' => $m['net'] ?? 0,
@@ -595,6 +679,9 @@ class ServiceBoms extends Component
             'selected' => $selected,
             'lines' => $lines,
             'copyTargets' => $copyTargets,
+            'versions' => $this->versions,
+            'bomLocked' => $this->bomLocked,
+            'revisionMode' => $this->revisionMode,
             'stats' => [
                 'services' => $total,
                 'with_bom' => $withBom,

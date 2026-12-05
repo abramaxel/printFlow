@@ -296,6 +296,15 @@
                                 </div>
                             </div>
 
+                            <div class="mt-5 rounded-xl bg-amber-50 border border-amber-200 p-4">
+                                <label class="block text-sm font-extrabold text-amber-900 mb-1.5">Alasan Perubahan Nomor Rekening</label>
+                                <input type="text" wire:model="changeReason" maxlength="300"
+                                       placeholder="Wajib diisi bila nomor rekening berubah. Contoh: pindah bank operasional."
+                                       class="sp-field w-full px-4 py-3 text-base border border-amber-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/25 @error('changeReason') border-red-400 bg-red-50 @enderror">
+                                @error('changeReason') <p class="mt-1.5 text-sm font-semibold text-red-600">{{ $message }}</p> @enderror
+                                <p class="mt-1.5 text-[11px] text-amber-800">Perubahan rekening tujuan tercatat pada jejak audit: siapa, kapan, nomor lama → baru, dan alasannya.</p>
+                            </div>
+
                             <div class="mt-5">
                                 <label for="s-instruct" class="block text-sm font-extrabold text-brand-950 mb-1.5">Instruksi Pembayaran</label>
                                 <textarea id="s-instruct" wire:model="payment_instructions" @input="f.instruct = $event.target.value" rows="3" maxlength="500"

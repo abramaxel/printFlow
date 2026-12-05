@@ -17,6 +17,8 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Carbon\Carbon;
+use App\Models\DecisionOverride;
+use App\Models\SystemParameter;
 
 #[Layout('components.layouts.admin')]
 #[Title('CRM Pelanggan')]
@@ -35,6 +37,8 @@ class Customers extends Component
     public string $targetAudience = 'all';
 
     public ?int $detailId = null;
+    public ?int $suspendId = null;
+    public string $statusReason = '';
 
     public ?int $editId = null;
     public string $eName = '';
@@ -69,14 +73,18 @@ class Customers extends Component
     private function rules(): array
     {
         $c = (array) config('app.crm', []);
+        $p = function (string $k, $default) {
+            $v = SystemParameter::val('crm_' . $k, '');
+            return ($v === '' || $v === null) ? $default : $v;
+        };
         return [
-            'vip' => (float) ($c['vip'] ?? 25000000),
-            'gold' => (float) ($c['gold'] ?? 10000000),
-            'silver' => (float) ($c['silver'] ?? 3000000),
+            'vip' => (float) $p('vip', $c['vip'] ?? 25000000),
+            'gold' => (float) $p('gold', $c['gold'] ?? 10000000),
+            'silver' => (float) $p('silver', $c['silver'] ?? 3000000),
             'champion_orders' => (int) ($c['champion_orders'] ?? 5),
             'champion_value' => (float) ($c['champion_value'] ?? 5000000),
             'loyal_orders' => (int) ($c['loyal_orders'] ?? 3),
-            'dormant' => (int) ($c['dormant_days'] ?? 90),
+            'dormant' => (int) $p('dormant_days', $c['dormant_days'] ?? 90),
             'idle' => (int) ($c['idle_days'] ?? 45),
             'new_days' => (int) ($c['new_days'] ?? 30),
             'active' => (int) ($c['active_days'] ?? 30),
@@ -334,14 +342,14 @@ class Customers extends Component
 
     public function closeEdit(): void { $this->editId = null; $this->resetErrorBag(); }
 
-    public function saveEdit(): void
+        public function saveEdit(): void
     {
         $u = User::where('role', 'customer')->find($this->editId);
         if (!$u) { $this->closeEdit(); return; }
 
         $data = $this->validate([
             'eName' => 'required|string|min:3|max:255',
-            'eEmail' => ['required','email:rfc','max:255', Rule::unique('users','email')->ignore($u->id)],
+            'eEmail' => 'required|email:rfc|max:255',
             'ePhone' => ['nullable','string','max:30','regex:/^[0-9+\-\s().]+$/'],
             'eTier' => 'required|in:regular,silver,gold,vip,inactive',
             'eStatus' => 'required|in:active,suspended,pending',
@@ -353,13 +361,29 @@ class Customers extends Component
             'eName.min' => 'Nama minimal 3 karakter.',
             'eEmail.required' => 'Email wajib diisi.',
             'eEmail.email' => 'Format email tidak valid.',
-            'eEmail.unique' => 'Email sudah dipakai akun lain.',
             'ePhone.regex' => 'Nomor hanya boleh angka, spasi, +, -, dan tanda kurung.',
         ]);
 
+        $email = mb_strtolower(trim((string) $data['eEmail']));
+        if (User::whereRaw('LOWER(email) = ?', [$email])->where('id', '!=', $u->id)->exists()) {
+            $this->addError('eEmail', 'Email sudah dipakai akun lain.');
+            return;
+        }
+
+        $oldStatus = (string) ($u->status ?? 'active');
+        $oldTier = (string) ($u->tier ?? 'regular');
+        $emailChanged = $email !== mb_strtolower((string) $u->email);
+        $suspending = $data['eStatus'] === 'suspended' && $oldStatus !== 'suspended';
+        $reason = trim($this->statusReason);
+
+        if ($suspending && $reason === '') {
+            $this->addError('statusReason', 'Alasan penonaktifan wajib diisi.');
+            return;
+        }
+
         $fill = [
             'name' => trim($data['eName']),
-            'email' => trim($data['eEmail']),
+            'email' => $email,
             'phone' => trim((string) $data['ePhone']),
             'address' => trim((string) $data['eAddress']),
         ];
@@ -367,11 +391,26 @@ class Customers extends Component
         if (in_array('status', $this->userCols, true)) $fill['status'] = $data['eStatus'];
         if (in_array('address_detail', $this->userCols, true)) $fill['address_detail'] = trim((string) $data['eAddressDetail']);
         if (in_array('internal_notes', $this->userCols, true)) $fill['internal_notes'] = trim((string) $data['eNotes']);
+        if ($emailChanged && in_array('email_verified_at', $this->userCols, true)) $fill['email_verified_at'] = null;
 
-        $u->forceFill($fill)->save();
+        DB::transaction(function () use ($u, $fill, $suspending, $reason, $oldStatus, $oldTier, $data) {
+            $u->forceFill($fill)->save();
 
+            if ($suspending) {
+                DecisionOverride::record('crm', 'User', $u->id, 'CUSTOMER_SUSPENDED',
+                    'Akun pelanggan dinonaktifkan dari CRM.', $reason, ['from' => $oldStatus]);
+            }
+            if ($oldTier !== $data['eTier']) {
+                DecisionOverride::record('crm', 'User', $u->id, 'CUSTOMER_TIER_CHANGED',
+                    'Tier pelanggan diubah manual.', $reason !== '' ? $reason : 'Perubahan manual oleh owner.',
+                    ['from' => $oldTier, 'to' => $data['eTier']]);
+            }
+        });
+
+        $this->statusReason = '';
         $this->closeEdit();
-        session()->flash('crm_success', 'Data pelanggan ' . $u->name . ' diperbarui.');
+        session()->flash('crm_success', 'Data pelanggan ' . $u->name . ' diperbarui.'
+            . ($emailChanged ? ' Status verifikasi email direset.' : ''));
     }
 
     public function promote($id): void
@@ -379,21 +418,91 @@ class Customers extends Component
         $u = User::where('role', 'customer')->find($id);
         if (!$u || !in_array('tier', $this->userCols, true)) return;
 
-        $profiles = $this->buildProfiles();
-        $p = collect($profiles)->firstWhere('id', (int) $id);
-        if (!$p) return;
+        $status = (string) ($u->status ?? 'active');
+        if ($status === 'suspended') {
+            session()->flash('crm_error', 'Pelanggan nonaktif tidak dapat dinaikkan tier. Aktifkan dahulu.');
+            return;
+        }
 
-        $u->forceFill(['tier' => $p['recommended']])->save();
-        session()->flash('crm_success', 'Tier ' . $u->name . ' dinaikkan menjadi ' . strtoupper($p['recommended']) . ' sesuai nilai transaksinya.');
+        // Satu kueri, bukan rebuild seluruh CRM
+        $paid = (float) Invoice::query()
+            ->join('orders', 'orders.id', '=', 'invoices.order_id')
+            ->where('orders.user_id', $u->id)
+            ->when($this->ordersSoft, fn($q) => $q->whereNull('orders.deleted_at'))
+            ->sum('invoices.total_paid');
+
+        $rec = $this->recommendTier($paid, $status, $this->rules());
+        $old = (string) ($u->tier ?? 'regular');
+
+        if ($rec === 'inactive' || $rec === $old) {
+            session()->flash('crm_success', 'Tier ' . $u->name . ' sudah sesuai (' . strtoupper($old) . ').');
+            return;
+        }
+
+        DB::transaction(function () use ($u, $rec, $old, $paid) {
+            $u->forceFill(['tier' => $rec])->save();
+            DecisionOverride::record('crm', 'User', $u->id, 'CUSTOMER_TIER_CHANGED',
+                'Penyesuaian tier berdasarkan nilai transaksi.',
+                'Total dibayar Rp ' . number_format($paid, 0, ',', '.'),
+                ['from' => $old, 'to' => $rec]);
+        });
+
+        session()->flash('crm_success', 'Tier ' . $u->name . ' menjadi ' . strtoupper($rec) . ' sesuai nilai transaksinya.');
     }
 
-    public function toggleStatus($id): void
+    public function toggleStatus($id, ?string $reason = null): void
     {
         $u = User::where('role', 'customer')->find($id);
         if (!$u || !in_array('status', $this->userCols, true)) return;
-        $next = ((string) $u->status) === 'suspended' ? 'active' : 'suspended';
-        $u->forceFill(['status' => $next])->save();
+
+        $old = (string) ($u->status ?? 'active');
+        $next = $old === 'suspended' ? 'active' : 'suspended';
+        $reason = trim((string) ($reason ?? $this->statusReason));
+
+        if ($next === 'suspended' && $reason === '') {
+            session()->flash('crm_error', 'Isi alasan penonaktifan pelanggan.');
+            return;
+        }
+
+        DB::transaction(function () use ($u, $next, $old, $reason) {
+            $u->forceFill(['status' => $next])->save();
+            if ($next === 'suspended') {
+                DecisionOverride::record('crm', 'User', $u->id, 'CUSTOMER_SUSPENDED',
+                    'Akun pelanggan dinonaktifkan dari CRM.', $reason, ['from' => $old]);
+            }
+        });
+
+        $this->statusReason = '';
         session()->flash('crm_success', 'Status ' . $u->name . ' menjadi ' . ($next === 'active' ? 'aktif' : 'non-aktif') . '. Riwayat transaksi tetap aman.');
+    }
+
+        public function openSuspend($id): void
+    {
+        $u = User::where('role', 'customer')->find($id);
+        if (!$u) return;
+        $this->suspendId = (int) $u->id;
+        $this->statusReason = '';
+        $this->resetErrorBag('statusReason');
+    }
+
+    public function closeSuspend(): void
+    {
+        $this->suspendId = null;
+        $this->statusReason = '';
+        $this->resetErrorBag('statusReason');
+    }
+
+    public function confirmSuspend(): void
+    {
+        $reason = trim($this->statusReason);
+        if ($reason === '') {
+            $this->addError('statusReason', 'Alasan penonaktifan wajib diisi.');
+            return;
+        }
+
+        $id = (int) $this->suspendId;
+        $this->closeSuspend();
+        $this->toggleStatus($id, $reason);
     }
 
     public function openCreate(): void
@@ -435,8 +544,20 @@ class Customers extends Component
             $fill['internal_notes'] = 'Didaftarkan manual oleh ' . (auth()->user()->name ?? 'Owner') . ' pada ' . now()->format('d M Y H:i');
         }
 
-        $u = new User();
-        $u->forceFill($fill)->save();
+        $fill['email'] = mb_strtolower(trim((string) $fill['email']));
+        if (User::whereRaw('LOWER(email) = ?', [$fill['email']])->exists()) {
+            $this->addError('cEmail', 'Email sudah terdaftar.');
+            return;
+        }
+
+        $u = DB::transaction(function () use ($fill) {
+            $x = new User();
+            $x->forceFill($fill)->save();
+            if (method_exists($x, 'assignRole')) {
+                try { $x->assignRole('customer'); } catch (\Throwable $e) {}
+            }
+            return $x;
+        });
 
         $this->closeCreate();
         session()->flash('crm_success', 'Pelanggan ' . $u->name . ' ditambahkan. Kata sandi awal dibuat acak — minta pelanggan mengatur ulang saat login pertama.');

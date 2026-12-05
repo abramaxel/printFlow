@@ -42,6 +42,9 @@ class GoodsReceipt extends Component
         'items.*.quantity'     => 'required|numeric|min:0.01',
         'items.*.unit_cost'    => 'required|numeric|min:0',
         'items.*.expiry_date'  => 'nullable|date',
+        'items.*.accepted'     => 'required|numeric|min:0',
+        'items.*.rejection_reason_code' => 'nullable|string|max:40',
+        'items.*.rejection_reason'      => 'nullable|string|max:255',
     ];
 
     public function mount(): void
@@ -58,10 +61,15 @@ class GoodsReceipt extends Component
         if ($prId > 0) $this->fillFromPr($prId, false);
     }
 
+    /** Harga BELI, bukan harga jual (T4-17). */
     private function priceOf(?Material $m): float
     {
         if (!$m) return 0.0;
-        return (float) ($m->price ?? $m->price_per_m2 ?? 0);
+        foreach (['purchase_price', 'price_per_m2'] as $k) {
+            $v = (float) ($m->{$k} ?? 0);
+            if ($v > 0) return $v;
+        }
+        return 0.0;
     }
 
     private function defaultExpiry(?Material $m): string
@@ -72,7 +80,10 @@ class GoodsReceipt extends Component
 
     public function addItem(): void
     {
-        $this->items[] = ['material_id' => '', 'quantity' => 1, 'unit_cost' => 0, 'expiry_date' => ''];
+        $this->items[] = [
+            'material_id' => '', 'quantity' => 1, 'accepted' => 1, 'unit_cost' => 0,
+            'expiry_date' => '', 'rejection_reason_code' => '', 'rejection_reason' => '',
+        ];
     }
 
     public function removeItem($index): void
@@ -82,21 +93,30 @@ class GoodsReceipt extends Component
         if (count($this->items) === 0) $this->addItem();
     }
 
+    /** UC-16: hanya PR approved / partially_received; pra-isi SISA belum diterima. */
     public function fillFromPr($id, bool $scroll = true): void
     {
         $pr = PurchaseRequest::with('material')->find($id);
-        if (!$pr || !in_array($pr->status, ['pending', 'approved', 'ordered'], true)) {
-            session()->flash('gr_error', 'PR tidak dapat diterima (status sudah berubah).');
+        if (!$pr || !in_array($pr->status, ['approved', 'partially_received'], true)) {
+            $this->purchase_request_id = '';   // batalkan pilihan: PR ini tidak boleh dipakai
+            session()->flash('gr_error', 'PR belum disetujui atau sudah selesai. Penerimaan hanya untuk PR approved / partially_received.');
             return;
         }
 
         $m = $pr->material;
+        $target = (float) ($pr->approved_quantity ?? $pr->requested_quantity);
+        $remaining = max(0, round($target - (float) $pr->received_quantity, 4));
+        $qty = $remaining > 0 ? $remaining : $target;
+
         $this->purchase_request_id = $pr->id;
         $this->items = [[
             'material_id' => $pr->material_id,
-            'quantity'    => (float) $pr->requested_quantity,
+            'quantity'    => $qty,
+            'accepted'    => $qty,
             'unit_cost'   => $this->priceOf($m),
             'expiry_date' => $this->defaultExpiry($m),
+            'rejection_reason_code' => '',
+            'rejection_reason' => '',
         ]];
 
         if (!$this->supplier_doc_number) {
@@ -114,16 +134,46 @@ class GoodsReceipt extends Component
 
     public function updatedItems($value, $key): void
     {
-        if (!str_ends_with((string) $key, '.material_id')) return;
+        $key = (string) $key;
+        $parts = explode('.', $key);
+        $idx = (int) ($parts[1] ?? 0);
+        if (!isset($this->items[$idx])) return;
 
-        $idx = (int) explode('.', (string) $key)[1];
-        $m = Material::find($this->items[$idx]['material_id'] ?? null);
-        if (!$m) return;
-
-        $this->items[$idx]['unit_cost'] = $this->priceOf($m);
-        if (empty($this->items[$idx]['expiry_date'])) {
-            $this->items[$idx]['expiry_date'] = $this->defaultExpiry($m);
+        if (str_ends_with($key, '.material_id')) {
+            $m = Material::find($this->items[$idx]['material_id'] ?? null);
+            if (!$m) return;
+            $this->items[$idx]['unit_cost'] = $this->priceOf($m);
+            if (empty($this->items[$idx]['expiry_date'])) {
+                $this->items[$idx]['expiry_date'] = $this->defaultExpiry($m);
+            }
         }
+
+        if (str_ends_with($key, '.quantity')) {
+            $qty = (float) str_replace(',', '.', (string) $value);
+            if ((float) ($this->items[$idx]['accepted'] ?? 0) > $qty) {
+                $this->items[$idx]['accepted'] = $qty;
+            }
+        }
+    }
+
+    /** T-7: Terima Semua Sesuai. */
+    public function acceptLine(int $index): void
+    {
+        if (!isset($this->items[$index])) return;
+        $this->items[$index]['accepted'] = (float) $this->items[$index]['quantity'];
+        $this->items[$index]['rejection_reason_code'] = '';
+        $this->items[$index]['rejection_reason'] = '';
+    }
+
+    public function acceptAllLines(): void
+    {
+        foreach (array_keys($this->items) as $i) $this->acceptLine($i);
+        session()->flash('gr_success', 'Semua baris diisi diterima penuh. Periksa fisik sebelum menyimpan.');
+    }
+
+    public function rejectionReasons(): array
+    {
+        return PurchaseReceiptItem::REJECTION_REASONS;
     }
 
     public function save()
@@ -134,60 +184,76 @@ class GoodsReceipt extends Component
 
         try {
             $receipt = DB::transaction(function () use ($mrp) {
+                $pr = $this->purchase_request_id ? PurchaseRequest::find($this->purchase_request_id) : null;
+                if ($pr && !in_array($pr->status, ['approved', 'partially_received'], true)) {
+                    throw new \RuntimeException('PR belum disetujui atau sudah selesai.');
+                }
+
                 $dnPath  = $this->delivery_note_file ? $this->delivery_note_file->store('purchase-receipts', 'public') : null;
                 $invPath = $this->invoice_file ? $this->invoice_file->store('purchase-receipts', 'public') : null;
 
-                $total = 0;
+                $acceptedTotal = 0.0; $receivedTotal = 0.0;
                 foreach ($this->items as $it) {
-                    $total += (float) $it['quantity'] * (float) $it['unit_cost'];
+                    $acceptedTotal += (float) $it['accepted'] * (float) $it['unit_cost'];
+                    $receivedTotal += (float) $it['quantity'] * (float) $it['unit_cost'];
                 }
 
                 $receipt = PurchaseReceipt::create([
                     'bpb_number'          => PurchaseReceipt::generateBpbNumber(),
                     'supplier_id'         => $this->supplier_id,
-                    'purchase_request_id' => $this->purchase_request_id ?: null,
+                    'purchase_request_id' => $pr?->id,
                     'supplier_doc_number' => $this->supplier_doc_number ?: null,
                     'receipt_date'        => $this->receipt_date,
                     'delivery_note_file'  => $dnPath,
                     'invoice_file'        => $invPath,
-                    'total_cost'          => round($total, 2),
+                    'total_cost'          => round($acceptedTotal, 2),
+                    'supplier_invoice_total' => round($receivedTotal, 2),
+                    'acknowledged_total'  => round($acceptedTotal, 2),
+                    'claim_note'          => $receivedTotal > $acceptedTotal
+                        ? 'Selisih faktur atas barang ditolak: Rp ' . number_format($receivedTotal - $acceptedTotal, 2, ',', '.')
+                        : null,
                     'status'              => 'completed',
                     'received_by'         => auth()->id(),
                     'notes'               => $this->notes ?: null,
                 ]);
 
-                foreach ($this->items as $it) {
+                foreach ($this->items as $i => $it) {
                     $material = Material::findOrFail($it['material_id']);
+                    $prForItem = ($pr && (int) $pr->material_id === (int) $material->id) ? $pr->id : null;
 
-                    $movement = $mrp->recordStockIn(
-                        material: $material,
-                        quantity: (float) $it['quantity'],
-                        unitCost: (float) $it['unit_cost'],
-                        subType: 'purchase_receipt',
-                        referenceType: 'PurchaseReceipt',
-                        referenceId: $receipt->id,
-                        batchNumber: null,
-                        expiryDate: !empty($it['expiry_date']) ? Carbon::parse($it['expiry_date']) : null,
-                        userId: auth()->id(),
-                        notes: 'Penerimaan ' . $receipt->bpb_number,
-                    );
-
-                    PurchaseReceiptItem::create([
+                    // Baris BPB dibuat DULU agar service bisa mencatat hasil pemeriksaan padanya
+                    $line = PurchaseReceiptItem::create([
                         'purchase_receipt_id' => $receipt->id,
+                        'purchase_request_id' => $prForItem,
                         'material_id'         => $material->id,
                         'quantity'            => (float) $it['quantity'],
                         'unit'                => $material->unit,
                         'unit_cost'           => (float) $it['unit_cost'],
-                        'total_cost'          => round((float) $it['quantity'] * (float) $it['unit_cost'], 2),
-                        'batch_number'        => $movement->batch_number ?? null,
+                        'total_cost'          => round((float) $it['accepted'] * (float) $it['unit_cost'], 2),
                         'expiry_date'         => !empty($it['expiry_date']) ? $it['expiry_date'] : null,
+                        'is_outside_pr'       => $prForItem === null,
                     ]);
-                }
 
-                if ($this->purchase_request_id) {
-                    PurchaseRequest::where('id', $this->purchase_request_id)
-                        ->whereIn('status', ['pending', 'approved', 'ordered'])
-                        ->update(['status' => 'received']);
+                    // UC-16: hanya diterima baik yang masuk stok/batch/mutasi.
+                    // Status PR diurus service (partially_received / received), bukan dipaksa di sini.
+                    $mrp->receiveMaterial(
+                        $material,
+                        (float) $it['quantity'],
+                        (float) $it['accepted'],
+                        (float) $it['unit_cost'],
+                        [
+                            'receipt_date'          => $this->receipt_date,
+                            'expiry_date'           => !empty($it['expiry_date']) ? $it['expiry_date'] : null,
+                            'rejection_reason_code' => $it['rejection_reason_code'] ?: null,
+                            'rejection_reason'      => $it['rejection_reason'] ?: null,
+                            'purchase_request_id'   => $prForItem,
+                            'receipt_item_id'       => $line->id,
+                            'reference_type'        => 'PurchaseReceipt',
+                            'reference_id'          => $receipt->id,
+                            'idempotency_key'       => 'gr:' . $receipt->id . ':' . $i,
+                            'notes'                 => 'Penerimaan ' . $receipt->bpb_number,
+                        ]
+                    );
                 }
 
                 return $receipt;
@@ -197,7 +263,7 @@ class GoodsReceipt extends Component
             return;
         }
 
-        session()->flash('gr_success', 'Penerimaan ' . $receipt->bpb_number . ' tercatat. Stok, batch FIFO, dan audit trail diperbarui.');
+        session()->flash('gr_success', 'Penerimaan ' . $receipt->bpb_number . ' tercatat. Hanya barang diterima baik yang masuk stok.');
         return redirect()->route('admin.goods-receipt');
     }
 
@@ -210,7 +276,7 @@ class GoodsReceipt extends Component
                 'name'  => (string) $m->name,
                 'unit'  => (string) ($m->unit ?? 'm²'),
                 'price' => $this->priceOf($m),
-                'net'   => round((float) $m->stock - (float) $m->stock_reserved, 4),
+                'net'   => (float) $m->n,
                 'min'   => (float) ($m->minimum_stock ?? 0),
                 'shelf' => (int) ($m->shelf_life_days ?? 0),
                 'batch' => (bool) ($m->is_batch_tracked ?? false),
@@ -218,7 +284,7 @@ class GoodsReceipt extends Component
         }
 
         $approvedRaw = PurchaseRequest::with(['material', 'approver', 'requester'])
-            ->whereIn('status', ['approved', 'ordered'])
+            ->whereIn('status', ['approved', 'partially_received'])
             ->orderByRaw('needed_by_date IS NULL, needed_by_date ASC')
             ->latest('approved_at')
             ->get();
@@ -227,8 +293,9 @@ class GoodsReceipt extends Component
         $approvedValue = 0.0;
         foreach ($approvedRaw as $pr) {
             $m = $pr->material;
-            $net = $m ? round((float) $m->stock - (float) $m->stock_reserved, 4) : 0.0;
-            $qty = (float) $pr->requested_quantity;
+            $net = $m ? (float) $m->n : 0.0;
+            $target = (float) ($pr->approved_quantity ?? $pr->requested_quantity);
+            $qty = max(0, round($target - (float) $pr->received_quantity, 4));
             $price = $this->priceOf($m);
             $est = (float) $pr->estimated_cost > 0 ? (float) $pr->estimated_cost : round($qty * $price, 2);
             $approvedValue += $est;
@@ -260,10 +327,13 @@ class GoodsReceipt extends Component
 
         $expiring = 0;
         if (Schema::hasTable('material_batches')) {
+            $warnDays = \App\Models\SystemParameter::int('expiry_warning_days', 30);
             $expiring = (int) DB::table('material_batches')
                 ->where('status', 'active')
+                ->where('remaining_quantity', '>', 0)
                 ->whereNotNull('expiry_date')
-                ->whereDate('expiry_date', '<=', now()->addDays(30)->toDateString())
+                ->whereDate('expiry_date', '>=', now()->toDateString())
+                ->whereDate('expiry_date', '<=', now()->addDays($warnDays)->toDateString())
                 ->count();
         }
 
@@ -272,19 +342,22 @@ class GoodsReceipt extends Component
         foreach ($this->items as $i => $it) {
             $c = $catalog[$it['material_id']] ?? null;
             $qty = (float) ($it['quantity'] ?? 0);
+            $acc = (float) ($it['accepted'] ?? 0);
             $cost = (float) ($it['unit_cost'] ?? 0);
-            $sub = round($qty * $cost, 2);
+            $sub = round($acc * $cost, 2);
             $grand += $sub;
             $lines[] = [
                 'index' => $i,
                 'name'  => $c['name'] ?? null,
                 'unit'  => $c['unit'] ?? 'unit',
                 'qty'   => $qty,
+                'accepted' => $acc,
+                'rejected' => round($qty - $acc, 4),
                 'cost'  => $cost,
                 'sub'   => $sub,
                 'net'   => $c['net'] ?? 0,
                 'min'   => $c['min'] ?? 0,
-                'after' => round(($c['net'] ?? 0) + $qty, 4),
+                'after' => round(($c['net'] ?? 0) + $acc, 4),
                 'batch' => $c['batch'] ?? false,
             ];
         }
@@ -313,7 +386,8 @@ class GoodsReceipt extends Component
                 'receiver' => $r->receiver->name ?? '-',
                 'items'    => $r->items->map(fn($it) => [
                     'name' => $it->material->name ?? '-',
-                    'qty'  => (float) $it->quantity,
+                    'qty'  => (float) ($it->quantity_accepted ?? $it->quantity),
+                    'rejected' => (float) ($it->quantity_rejected ?? 0),
                     'unit' => (string) $it->unit,
                     'batch' => (string) ($it->batch_number ?? ''),
                 ])->all(),
@@ -327,6 +401,7 @@ class GoodsReceipt extends Component
             'history'   => $history,
             'lines'     => $lines,
             'grand'     => round($grand, 2),
+            'rejectionReasons' => $this->rejectionReasons(),
             'stats'     => [
                 'approved' => count($approved),
                 'approved_value' => round($approvedValue, 2),

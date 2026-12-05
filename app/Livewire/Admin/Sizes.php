@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use App\Models\DecisionOverride;
 
 #[Layout('components.layouts.admin')]
 #[Title('Manajemen Ukuran')]
@@ -48,6 +49,8 @@ class Sizes extends Component
 
     public ?int $deleteId = null;
     public ?int $detailId = null;
+    public string $deactivateReason = '';
+    public string $areaReason = '';
     public string $simService = '';
     public string $simQty = '1';
 
@@ -270,19 +273,55 @@ class Sizes extends Component
         if ($uc = $this->unitsColumn()) $fill[$uc] = $units;
         if ($mc = $this->multiplierColumn()) $fill[$mc] = round((float) $data['eMultiplier'], 4);
 
-        $s->forceFill($fill)->save();
+        $oldArea = (float) ($s->area_m2 ?? 0);
+        $areaChanged = $area !== null && abs($oldArea - (float) $area) > 0.000001;
+        $refs = OrderItem::where('size_id', $s->id)->count();
+        $reason = trim($this->areaReason);
 
+        if ($areaChanged && $refs > 0 && $reason === '') {
+            $this->addError('areaReason', 'Ukuran ini dipakai ' . $refs . ' baris pesanan. Isi alasan perubahan luas.');
+            return;
+        }
+
+        DB::transaction(function () use ($s, $fill, $areaChanged, $refs, $reason, $oldArea, $area) {
+            $s->forceFill($fill)->save();
+            if ($areaChanged && $refs > 0) {
+                DecisionOverride::record('master', 'Size', $s->id, 'SIZE_AREA_CHANGED',
+                    'Luas ukuran yang sudah dipakai pesanan diubah.', $reason,
+                    ['old' => $oldArea, 'new' => $area, 'refs' => $refs]);
+            }
+        });
+
+        $this->areaReason = '';
         $this->closeEdit();
         session()->flash('sz_success', 'Ukuran "' . $s->name . '" diperbarui. Luas per unit jual kini ' . number_format((float) $area, 4) . ' m².');
     }
 
-    public function toggleActive($id): void
+    public function toggleActive($id, ?string $reason = null): void
     {
         if (!$this->has('is_active')) return;
         $s = Size::find($id);
         if (!$s) return;
 
-        $s->forceFill(['is_active' => !(bool) $s->is_active])->save();
+        $turningOff = (bool) $s->is_active;
+        $reason = trim((string) ($reason ?? $this->deactivateReason));
+
+        if ($turningOff && $reason === '') {
+            $this->deleteId = (int) $s->id;
+            session()->flash('sz_error', 'Isi alasan penonaktifan ukuran.');
+            return;
+        }
+
+        DB::transaction(function () use ($s, $turningOff, $reason) {
+            $s->forceFill(['is_active' => !$turningOff])->save();
+            if ($turningOff) {
+                DecisionOverride::record('master', 'Size', $s->id, 'SIZE_DEACTIVATED',
+                    'Ukuran dinonaktifkan dari master.', $reason);
+            }
+        });
+
+        $this->deactivateReason = '';
+        $this->deleteId = null;
         session()->flash('sz_success', 'Ukuran "' . $s->name . '" sekarang ' . ($s->is_active ? 'aktif' : 'nonaktif') . '. Riwayat pesanan tetap utuh.');
     }
 
@@ -302,9 +341,22 @@ class Sizes extends Component
         }
 
         $old = (float) ($s->area_m2 ?? 0);
-        $s->forceFill(['area_m2' => $area])->save();
+        if (abs($old - $area) < 0.000001) {
+            session()->flash('sz_success', 'Luas "' . $s->name . '" sudah sesuai dimensi.');
+            return;
+        }
 
-        session()->flash('sz_success', 'Luas "' . $s->name . '" dikoreksi dari ' . number_format($old, 4) . ' menjadi ' . number_format($area, 4) . ' m²' . ($units > 1 ? ' (isi ' . $units . ' pcs/lembar).' : '.') . ' Harga pesanan baru mengikuti nilai ini.');
+        $refs = OrderItem::where('size_id', $s->id)->count();
+
+        DB::transaction(function () use ($s, $area, $old, $units, $refs) {
+            $s->forceFill(['area_m2' => $area])->save();
+            DecisionOverride::record('master', 'Size', $s->id, 'SIZE_AREA_CHANGED',
+                'Koreksi luas agar sesuai dimensi × isi per lembar.',
+                'Koreksi otomatis dari dimensi tercatat.',
+                ['old' => $old, 'new' => $area, 'units' => $units, 'refs' => $refs]);
+        });
+
+        session()->flash('sz_success', 'Luas "' . $s->name . '" dikoreksi dari ' . number_format($old, 4) . ' menjadi ' . number_format($area, 4) . ' m². Alasan tercatat; pesanan lama tidak berubah.');
     }
 
     public function fixAllAreas(): void
@@ -312,24 +364,38 @@ class Sizes extends Component
         if (!$this->has('area_m2')) return;
 
         $fixed = 0;
-        DB::transaction(function () use (&$fixed) {
-            foreach (Size::all() as $s) {
-                $units = $this->unitsOf($s);
-                $area = $this->computedArea($s->width_cm, $s->height_cm, $units);
-                if ($area === null || $area <= 0) continue;
+        $failed = [];
 
-                $stored = (float) ($s->area_m2 ?? 0);
-                if ($stored <= 0) { $s->forceFill(['area_m2' => $area])->save(); $fixed++; continue; }
-                if (abs($stored - $area) / $area > 0.01) {
+        // Per ukuran: satu gagal tidak membatalkan yang lain
+        foreach (Size::orderBy('id')->get() as $s) {
+            $units = $this->unitsOf($s);
+            $area = $this->computedArea($s->width_cm, $s->height_cm, $units);
+            if ($area === null || $area <= 0) continue;
+
+            $stored = (float) ($s->area_m2 ?? 0);
+            $needFix = $stored <= 0 || (abs($stored - $area) / $area > 0.01);
+            if (!$needFix) continue;
+
+            try {
+                DB::transaction(function () use ($s, $area, $stored, $units) {
                     $s->forceFill(['area_m2' => $area])->save();
-                    $fixed++;
-                }
+                    DecisionOverride::record('master', 'Size', $s->id, 'SIZE_AREA_CHANGED',
+                        'Koreksi luas massal sesuai dimensi × isi per lembar.',
+                        'Koreksi massal dari dimensi tercatat.',
+                        ['old' => $stored, 'new' => $area, 'units' => $units]);
+                });
+                $fixed++;
+            } catch (\Throwable $e) {
+                $failed[] = $s->name . ': ' . $e->getMessage();
             }
-        });
+        }
 
-        session()->flash($fixed > 0 ? 'sz_success' : 'sz_error', $fixed > 0
-            ? $fixed . ' ukuran dikoreksi luasnya sesuai dimensi × isi per lembar. Pesanan lama tidak berubah.'
-            : 'Tidak ada luas yang perlu dikoreksi.');
+        $msg = $fixed > 0
+            ? $fixed . ' ukuran dikoreksi luasnya. Alasan tercatat; pesanan lama tidak berubah.'
+            : 'Tidak ada luas yang perlu dikoreksi.';
+        if (!empty($failed)) $msg .= ' Gagal: ' . implode('; ', $failed);
+
+        session()->flash($fixed > 0 ? 'sz_success' : 'sz_error', $msg);
     }
 
     /* ================= HAPUS ================= */
@@ -349,29 +415,27 @@ class Sizes extends Component
         $s = Size::find($this->deleteId);
         if (!$s) { $this->closeDelete(); return; }
 
-        $refs = OrderItem::where('size_id', $s->id)->count();
-        if ($refs > 0) {
-            session()->flash('sz_error', 'Ukuran ini dipakai ' . $refs . ' baris pesanan dan tidak boleh dihapus. Gunakan nonaktifkan.');
-            $this->closeDelete();
+        $reason = trim($this->deactivateReason);
+        if ($reason === '') {
+            session()->flash('sz_error', 'Ukuran tidak dapat dihapus. Isi alasan untuk MENONAKTIFKAN.');
             return;
         }
 
+        DB::transaction(function () use ($s, $reason) {
+            $s->forceFill(['is_active' => false])->save();
+            DecisionOverride::record('master', 'Size', $s->id, 'SIZE_DEACTIVATED',
+                'Ukuran dinonaktifkan dari master.', $reason);
+        });
+
         $name = $s->name;
-        $s->delete();
+        $this->deactivateReason = '';
         $this->closeDelete();
-        session()->flash('sz_success', 'Ukuran "' . $name . '" dihapus karena belum pernah dipakai.');
+        session()->flash('sz_success', 'Ukuran "' . $name . '" dinonaktifkan. Riwayat pesanan tetap utuh.');
     }
 
     public function deactivateInstead(): void
     {
-        if (!$this->has('is_active')) return;
-        $s = Size::find($this->deleteId);
-        if (!$s) { $this->closeDelete(); return; }
-
-        $s->forceFill(['is_active' => false])->save();
-        $name = $s->name;
-        $this->closeDelete();
-        session()->flash('sz_success', 'Ukuran "' . $name . '" dinonaktifkan. Tidak muncul di pesanan baru, riwayat aman.');
+        $this->confirmDelete();
     }
 
     /* ================= DETAIL & FILTER ================= */

@@ -147,6 +147,51 @@ Route::middleware(['auth', 'internal'])->group(function () {
         Route::get('/admin/services', Services::class)->name('admin.services');
         Route::get('/admin/materials', Materials::class)->name('admin.materials');
         Route::get('/admin/sizes', Sizes::class)->name('admin.sizes');
+
+        // Laporan MRP (owner) — layar + PDF
+        Route::get('/admin/reports/mrp', \App\Livewire\Admin\MrpReport::class)->name('admin.reports.mrp');
+        Route::get('/admin/reports/mrp/pdf', function () {
+            $data = app(\App\Services\MrpReportService::class)->build();
+            $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('reports.mrp', $data);
+            $pdf->setPaper('a4', 'landscape');
+            return $pdf->stream('laporan-mrp-' . now()->format('Ymd-His') . '.pdf');
+        })->name('admin.reports.mrp.pdf');
+
+        // Laporan Keuangan (owner) — layar + PDF
+        Route::get('/admin/reports/finance', \App\Livewire\Admin\FinanceReport::class)->name('admin.reports.finance');
+        Route::get('/admin/reports/finance/pdf', function (\Illuminate\Http\Request $request) {
+            $data = app(\App\Services\FinanceReportService::class)->build($request->query('from'), $request->query('to'));
+            $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('reports.finance', $data);
+            $pdf->setPaper('a4', 'landscape');
+            return $pdf->stream('laporan-keuangan-' . now()->format('Ymd-His') . '.pdf');
+        })->name('admin.reports.finance.pdf');
+
+        // Laporan Profit (owner) — margin & diskon
+        Route::get('/admin/reports/profit', \App\Livewire\Admin\ProfitReport::class)->name('admin.reports.profit');
+        Route::get('/admin/reports/profit/pdf', function (\Illuminate\Http\Request $request) {
+            $data = app(\App\Services\ProfitReportService::class)->build($request->query('from'), $request->query('to'));
+            $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('reports.profit', $data);
+            $pdf->setPaper('a4', 'landscape');
+            return $pdf->stream('laporan-profit-' . now()->format('Ymd-His') . '.pdf');
+        })->name('admin.reports.profit.pdf');
+
+        // Laporan Valuasi Stok (owner)
+        Route::get('/admin/reports/stock-value', \App\Livewire\Admin\StockValueReport::class)->name('admin.reports.stock-value');
+        Route::get('/admin/reports/stock-value/pdf', function () {
+            $data = app(\App\Services\StockValueReportService::class)->build();
+            $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('reports.stock-value', $data);
+            $pdf->setPaper('a4', 'landscape');
+            return $pdf->stream('laporan-valuasi-stok-' . now()->format('Ymd-His') . '.pdf');
+        })->name('admin.reports.stock-value.pdf');
+
+        // Laporan Produksi (owner)
+        Route::get('/admin/reports/production', \App\Livewire\Admin\ProductionReport::class)->name('admin.reports.production');
+        Route::get('/admin/reports/production/pdf', function (\Illuminate\Http\Request $request) {
+            $data = app(\App\Services\ProductionReportService::class)->build($request->query('from'), $request->query('to'));
+            $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('reports.production', $data);
+            $pdf->setPaper('a4', 'landscape');
+            return $pdf->stream('laporan-produksi-' . now()->format('Ymd-His') . '.pdf');
+        })->name('admin.reports.production.pdf');
     });
 
     

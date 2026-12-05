@@ -9,6 +9,7 @@ use App\Models\PasswordResetOtp;
 use App\Support\OtpService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rules\Password;
 
 #[Layout('components.layouts.auth')]
@@ -59,15 +60,12 @@ class ForgotPassword extends Component
         }
 
         $user = OtpService::findUser($id);
-        if (!$user) {
-            $this->failure = 'Email atau nomor tersebut tidak terdaftar.';
-            $this->dispatch('auth-shake');
-            return;
-        }
 
-        if ((string) ($user->status ?? 'active') === 'suspended') {
-            $this->failure = 'Akun ini dinonaktifkan. Hubungi admin untuk pemulihan.';
-            $this->dispatch('auth-shake');
+        // Pesan SAMA untuk tidak-terdaftar / nonaktif: tidak membocorkan keberadaan akun
+        $generic = 'Jika data tersebut terdaftar dan aktif, kode pemulihan telah dikirim. Periksa email atau WhatsApp Anda.';
+
+        if (!$user || (string) ($user->status ?? 'active') !== 'active') {
+            $this->notice = $generic;
             return;
         }
 
@@ -197,6 +195,15 @@ class ForgotPassword extends Component
             'password.min' => 'Kata sandi minimal 8 karakter.',
         ]);
 
+        // Cek dulu tanpa menghabiskan token
+        $peek = PasswordResetOtp::find($this->otpId);
+        $peekUser = $peek?->user;
+        if ($peekUser && Hash::check($this->password, $peekUser->password)) {
+            $this->failure = 'Kata sandi baru harus berbeda dari yang lama.';
+            $this->dispatch('auth-shake');
+            return;
+        }
+
         $record = OtpService::consume($this->resetToken);
         if (!$record) {
             $this->step = 'identify';
@@ -217,11 +224,13 @@ class ForgotPassword extends Component
             return;
         }
 
-        $user->forceFill(['password' => Hash::make($this->password)])->save();
-        $record->forceFill(['consumed_at' => now()])->save();
-
-        PasswordResetOtp::where('user_id', $user->id)->whereNull('consumed_at')->update(['consumed_at' => now()]);
-
+        DB::transaction(function () use ($user, $record) {
+            $user->forceFill(['password' => Hash::make($this->password)])->save();
+            $record->forceFill(['consumed_at' => now()])->save();
+            PasswordResetOtp::where('user_id', $user->id)->whereNull('consumed_at')
+                ->update(['consumed_at' => now()]);
+        });
+        
         $this->step = 'done';
         $this->password = '';
         $this->password_confirmation = '';

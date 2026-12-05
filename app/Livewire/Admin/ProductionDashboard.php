@@ -10,6 +10,7 @@ use App\Models\Material;
 use App\Models\PurchaseRequest;
 use Illuminate\Support\Facades\Route;
 use Carbon\Carbon;
+use App\Support\StockMetrics;
 
 #[Layout('components.layouts.admin')]
 #[Title('Dashboard Produksi')]
@@ -141,16 +142,20 @@ class ProductionDashboard extends Component
         $queueTotal = count($queue);
         $queue = array_slice($queue, 0, 8);
 
-        $criticalRaw = Material::where('is_active', true)
-            ->whereRaw('(stock - stock_reserved) <= minimum_stock')
-            ->orderByRaw('(stock - stock_reserved) ASC')
-            ->limit(8)
-            ->get();
+        $allMats = Material::where('is_active', true)->get();
+        $metrics = StockMetrics::forMaterials($allMats);
+        $criticalIds = [];
+        foreach ($metrics as $mid => $mm) {
+            if (in_array($mm['status'], ['mendesak', 'peringatan'], true)) $criticalIds[$mid] = $mm['n'];
+        }
+        asort($criticalIds);
+        $criticalTotal = count($criticalIds);
+        $criticalRaw = $allMats->whereIn('id', array_slice(array_keys($criticalIds), 0, 8))->values();
 
         $prMap = collect();
         if ($criticalRaw->isNotEmpty()) {
             $prMap = PurchaseRequest::whereIn('material_id', $criticalRaw->pluck('id'))
-                ->whereIn('status', ['pending', 'approved', 'ordered'])
+                ->whereIn('status', ['pending', 'approved', 'partially_received'])
                 ->orderBy('id')
                 ->get()
                 ->keyBy('material_id');
@@ -160,8 +165,9 @@ class ProductionDashboard extends Component
         $unrequested = 0;
 
         foreach ($criticalRaw as $m) {
-            $net = round((float) $m->stock - (float) $m->stock_reserved, 2);
-            $min = (float) ($m->minimum_stock ?? 0);
+            $mm = $metrics[(int) $m->id] ?? ['n' => 0, 'rop' => 0, 'min' => 0];
+            $net = round((float) $mm['n'], 2);
+            $min = (float) $mm['rop'];
             $pr  = $prMap[$m->id] ?? null;
             $prState = $pr ? (string) $pr->status : null;
             if (!$pr) $unrequested++;
@@ -180,9 +186,7 @@ class ProductionDashboard extends Component
             ];
         }
 
-        $criticalTotal = Material::where('is_active', true)
-            ->whereRaw('(stock - stock_reserved) <= minimum_stock')
-            ->count();
+        // $criticalTotal sudah dihitung dari metrik di atas
 
         $pick = function (array $names) {
             foreach ($names as $n) {

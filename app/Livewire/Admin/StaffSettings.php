@@ -13,6 +13,9 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
+use App\Models\User;
 
 #[Layout('components.layouts.admin')]
 #[Title('Profil & Akun')]
@@ -27,6 +30,7 @@ class StaffSettings extends Component
     public $avatar = null;
     public ?string $currentAvatar = null;
 
+    public string $email_password = '';
     public string $current_password = '';
     public string $password = '';
     public string $password_confirmation = '';
@@ -67,27 +71,62 @@ class StaffSettings extends Component
 
         $data = $this->validate([
             'name' => 'required|string|min:3|max:120',
-            'email' => ['required', 'email:rfc', 'max:150', Rule::unique('users', 'email')->ignore($u->id)],
+            'email' => 'required|email:rfc|max:150',
             'phone' => ['nullable', 'string', 'max:30', 'regex:/^[0-9+\-\s().]+$/'],
         ], [
             'name.required' => 'Nama wajib diisi.',
             'name.min' => 'Nama minimal 3 karakter.',
             'email.required' => 'Email wajib diisi.',
             'email.email' => 'Format email tidak valid.',
-            'email.unique' => 'Email sudah dipakai akun lain.',
             'phone.regex' => 'Nomor hanya boleh angka, spasi, +, -, dan tanda kurung.',
         ]);
 
-        $u->forceFill([
-            'name' => trim($data['name']),
-            'email' => trim($data['email']),
-            'phone' => trim((string) $data['phone']),
-        ])->save();
+        $email = mb_strtolower(trim((string) $data['email']));
+        $emailChanged = $email !== mb_strtolower((string) $u->email);
 
+        if (User::whereRaw('LOWER(email) = ?', [$email])->where('id', '!=', $u->id)->exists()) {
+            $this->addError('email', 'Email sudah dipakai akun lain.');
+            return;
+        }
+
+        if ($emailChanged) {
+            if (trim($this->email_password) === '') {
+                $this->addError('email_password', 'Masukkan kata sandi Anda untuk mengubah email.');
+                return;
+            }
+            if (!Hash::check($this->email_password, $u->password)) {
+                $this->addError('email_password', 'Kata sandi salah.');
+                return;
+            }
+        }
+
+        $fill = [
+            'name' => trim((string) $data['name']),
+            'email' => $email,
+            'phone' => trim((string) ($data['phone'] ?? '')),
+        ];
+        if ($emailChanged && in_array('email_verified_at', $this->cols, true)) {
+            $fill['email_verified_at'] = null;
+        }
+
+        DB::transaction(function () use ($u, $fill) {
+            $u->forceFill($fill)->save();
+        });
         Auth::setUser($u);
+
+        $this->email = $email;
+        $this->email_password = '';
         $this->original = ['name' => $u->name, 'email' => $u->email, 'phone' => (string) ($u->phone ?? '')];
 
-        session()->flash('acc_success', 'Profil diperbarui. Nama dan kontak Anda langsung berlaku di seluruh sistem.');
+        if ($emailChanged) {
+            if (method_exists($u, 'sendEmailVerificationNotification')) {
+                try { $u->sendEmailVerificationNotification(); } catch (\Throwable $e) {}
+            }
+            session()->flash('acc_success', 'Email diperbarui. Status verifikasi direset — silakan verifikasi email baru.');
+        } else {
+            session()->flash('acc_success', 'Profil diperbarui. Nama dan kontak Anda langsung berlaku di seluruh sistem.');
+        }
+
         $this->redirect(route('admin.account'));
     }
 
@@ -110,14 +149,21 @@ class StaffSettings extends Component
         ]);
 
         $u = Auth::user();
+        $old = (string) ($u->avatar ?? '');
 
-        if ($u->avatar && Storage::disk('public')->exists($u->avatar)) {
-            Storage::disk('public')->delete($u->avatar);
+        // Simpan baru dulu; hapus lama hanya setelah berhasil
+        $path = $this->avatar->store('avatars', 'public');
+        if (!$path) {
+            $this->addError('avatar', 'Gagal menyimpan foto. Coba lagi.');
+            return;
         }
 
-        $path = $this->avatar->store('avatars', 'public');
         $u->forceFill(['avatar' => $path])->save();
         Auth::setUser($u);
+
+        if ($old !== '' && $old !== $path && Storage::disk('public')->exists($old)) {
+            Storage::disk('public')->delete($old);
+        }
 
         $this->avatar = null;
         $this->currentAvatar = $path;
@@ -144,6 +190,12 @@ class StaffSettings extends Component
 
     public function updatePassword(): void
     {
+        $key = 'staff-pw:' . Auth::id();
+        if (RateLimiter::tooManyAttempts($key, 5)) {
+            $this->addError('current_password', 'Terlalu banyak percobaan. Coba lagi dalam ' . RateLimiter::availableIn($key) . ' detik.');
+            return;
+        }
+
         $this->validate([
             'current_password' => 'required|current_password',
             'password' => ['required', 'confirmed', 'different:current_password', Password::min(8)->letters()->numbers()],
@@ -156,8 +208,12 @@ class StaffSettings extends Component
             'password.min' => 'Kata sandi minimal 8 karakter.',
         ]);
 
+        RateLimiter::clear($key);
+
         $u = Auth::user();
-        $u->forceFill(['password' => Hash::make($this->password)])->save();
+        DB::transaction(function () use ($u) {
+            $u->forceFill(['password' => Hash::make($this->password)])->save();
+        });
         Auth::setUser($u);
 
         $this->reset(['current_password', 'password', 'password_confirmation']);

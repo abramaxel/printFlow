@@ -6,6 +6,7 @@ use Livewire\Component;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use App\Models\Supplier;
+use App\Models\DecisionOverride;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
@@ -39,6 +40,8 @@ class Suppliers extends Component
 
     public ?int $deleteId = null;
     public ?int $detailId = null;
+    public string $deactivateReason = '';
+    public bool $canSeeMoney = false;
 
     public array $cols = [];
     public bool $hasReceipts = false;
@@ -48,14 +51,27 @@ class Suppliers extends Component
     public function mount(): void
     {
         $role = (string) (auth()->user()->role ?? '');
-        if (!in_array($role, ['owner', 'super_admin', 'admin', 'produksi', 'production'], true)) {
-            abort(403, 'Master supplier hanya untuk owner, admin, dan tim gudang.');
+        if (!in_array($role, ['owner', 'super_admin', 'admin', 'produksi', 'production', 'gudang'], true)) {
+            abort(403, 'Master supplier hanya untuk staf internal.');
         }
 
+        $this->canSeeMoney = in_array($role, ['owner', 'super_admin', 'admin'], true);
         $this->cols = Schema::hasTable('suppliers') ? Schema::getColumnListing('suppliers') : [];
         $this->hasReceipts = Schema::hasTable('purchase_receipts');
         $this->hasItems = Schema::hasTable('purchase_receipt_items');
         $this->hasBatches = Schema::hasTable('material_batches');
+    }
+
+    private function canWrite(): bool
+    {
+        return in_array((string) (auth()->user()->role ?? ''), ['owner', 'super_admin', 'admin'], true);
+    }
+
+    private function guardWrite(): bool
+    {
+        if ($this->canWrite()) return true;
+        session()->flash('sup_error', 'Peran Anda hanya dapat melihat daftar supplier. Perubahan memerlukan owner atau admin.');
+        return false;
     }
 
     private function has(string $c): bool
@@ -76,6 +92,8 @@ class Suppliers extends Component
 
     public function openCreate(): void
     {
+        if (!$this->guardWrite()) return;
+
         $this->createOpen = true;
         $this->cName = ''; $this->cContact = ''; $this->cPhone = '';
         $this->cEmail = ''; $this->cAddress = ''; $this->cNotes = '';
@@ -91,6 +109,8 @@ class Suppliers extends Component
 
     public function saveCreate(): void
     {
+        if (!$this->guardWrite()) return;
+
         $data = $this->validate([
             'cName' => 'required|string|min:2|max:150|unique:suppliers,name',
             'cContact' => 'nullable|string|max:120',
@@ -125,6 +145,8 @@ class Suppliers extends Component
 
     public function openEdit($id): void
     {
+        if (!$this->guardWrite()) return;
+
         $s = Supplier::find($id);
         if (!$s) return;
 
@@ -148,6 +170,8 @@ class Suppliers extends Component
 
     public function saveEdit(): void
     {
+        if (!$this->guardWrite()) return;
+
         $s = Supplier::find($this->editId);
         if (!$s) { $this->closeEdit(); return; }
 
@@ -171,7 +195,7 @@ class Suppliers extends Component
         if ($this->has('email')) $fill['email'] = trim((string) $data['eEmail']);
         if ($this->has('address')) $fill['address'] = trim((string) $data['eAddress']);
         if ($this->has('notes')) $fill['notes'] = trim((string) $data['eNotes']);
-        if ($this->has('is_active')) $fill['is_active'] = $this->eActive;
+        // is_active diurus lewat toggleActive / confirmDelete agar wajib alasan
 
         $s->forceFill($fill)->save();
 
@@ -179,56 +203,88 @@ class Suppliers extends Component
         session()->flash('sup_success', 'Data supplier "' . $s->name . '" diperbarui. Dokumen BPB lama tetap memakai nama tercatat.');
     }
 
-    public function toggleActive($id): void
+    /** Nonaktif wajib alasan (PR-05); aktif kembali tidak perlu. */
+    public function toggleActive($id, ?string $reason = null): void
     {
+        if (!$this->guardWrite()) return;
         if (!$this->has('is_active')) return;
+
         $s = Supplier::find($id);
         if (!$s) return;
 
-        $s->forceFill(['is_active' => !(bool) $s->is_active])->save();
-        session()->flash('sup_success', 'Supplier "' . $s->name . '" sekarang ' . ($s->is_active ? 'aktif' : 'nonaktif') . '. Riwayat pembelian tetap utuh.');
-    }
+        $turningOff = (bool) $s->is_active;
+        $reason = trim((string) $reason);
 
-    /* ================= HAPUS ================= */
-
-    public function openDelete($id): void
-    {
-        $s = Supplier::find($id);
-        if (!$s) return;
-        $this->deleteId = (int) $s->id;
-        $this->detailId = null;
-    }
-
-    public function closeDelete(): void { $this->deleteId = null; }
-
-    public function confirmDelete(): void
-    {
-        $s = Supplier::find($this->deleteId);
-        if (!$s) { $this->closeDelete(); return; }
-
-        $refs = $this->hasReceipts ? DB::table('purchase_receipts')->where('supplier_id', $s->id)->count() : 0;
-        if ($refs > 0) {
-            session()->flash('sup_error', 'Supplier ini punya ' . $refs . ' dokumen penerimaan dan tidak boleh dihapus. Gunakan nonaktifkan.');
-            $this->closeDelete();
+        if ($turningOff && $reason === '') {
+            $this->deleteId = (int) $s->id;
+            session()->flash('sup_error', 'Isi alasan penonaktifan supplier.');
             return;
         }
 
+        $s->forceFill(['is_active' => !$turningOff])->save();
+
+        if ($turningOff) {
+            DecisionOverride::record(
+                'supplier', 'Supplier', $s->id, 'SUPPLIER_DEACTIVATED',
+                'Supplier dinonaktifkan dari master.', $reason,
+                ['receipts' => $this->hasReceipts ? DB::table('purchase_receipts')->where('supplier_id', $s->id)->count() : 0]
+            );
+        }
+
+        $this->deactivateReason = '';
+        $this->deleteId = null;
+
+        session()->flash('sup_success', 'Supplier "' . $s->name . '" sekarang ' . ($s->is_active ? 'aktif' : 'nonaktif') . '. Riwayat pembelian tetap utuh.');
+    }
+
+    /* ================= NONAKTIF (bukan hapus) ================= */
+
+    public function openDelete($id): void
+    {
+        if (!$this->guardWrite()) return;
+        $s = Supplier::find($id);
+        if (!$s) return;
+        $this->deleteId = (int) $s->id;
+        $this->deactivateReason = '';
+        $this->detailId = null;
+    }
+
+    public function closeDelete(): void
+    {
+        $this->deleteId = null;
+        $this->deactivateReason = '';
+    }
+
+    /** Tidak ada hapus fisik master supplier. */
+    public function confirmDelete(): void
+    {
+        if (!$this->guardWrite()) return;
+
+        $s = Supplier::find($this->deleteId);
+        if (!$s) { $this->closeDelete(); return; }
+
+        $reason = trim($this->deactivateReason);
+        if ($reason === '') {
+            session()->flash('sup_error', 'Supplier tidak dapat dihapus. Isi alasan untuk MENONAKTIFKAN.');
+            return;
+        }
+
+        $s->forceFill(['is_active' => false])->save();
+
+        DecisionOverride::record(
+            'supplier', 'Supplier', $s->id, 'SUPPLIER_DEACTIVATED',
+            'Supplier dinonaktifkan dari master.', $reason,
+            ['receipts' => $this->hasReceipts ? DB::table('purchase_receipts')->where('supplier_id', $s->id)->count() : 0]
+        );
+
         $name = $s->name;
-        $s->delete();
         $this->closeDelete();
-        session()->flash('sup_success', 'Supplier "' . $name . '" dihapus karena belum memiliki transaksi.');
+        session()->flash('sup_success', 'Supplier "' . $name . '" dinonaktifkan. Tidak muncul di penerimaan baru, riwayat aman.');
     }
 
     public function deactivateInstead(): void
     {
-        if (!$this->has('is_active')) return;
-        $s = Supplier::find($this->deleteId);
-        if (!$s) { $this->closeDelete(); return; }
-
-        $s->forceFill(['is_active' => false])->save();
-        $name = $s->name;
-        $this->closeDelete();
-        session()->flash('sup_success', 'Supplier "' . $name . '" dinonaktifkan. Tidak muncul di penerimaan baru, riwayat aman.');
+        $this->confirmDelete();
     }
 
     /* ================= DETAIL & DATA ================= */
@@ -271,20 +327,20 @@ class Suppliers extends Component
                 ->selectRaw('materials.name as mname')
                 ->selectRaw('purchase_receipt_items.unit as munit')
                 ->selectRaw('COUNT(*) as lines')
-                ->selectRaw('COALESCE(SUM(purchase_receipt_items.quantity),0) as qty')
+                ->selectRaw('COALESCE(SUM(COALESCE(purchase_receipt_items.quantity_accepted, purchase_receipt_items.quantity)),0) as qty')
                 ->selectRaw('COALESCE(SUM(purchase_receipt_items.total_cost),0) as val')
                 ->groupBy('purchase_receipts.supplier_id', 'materials.name', 'purchase_receipt_items.unit')
                 ->get();
 
             foreach ($rows as $r) {
                 $sid = (int) $r->sid;
-                if (!isset($itemMap[$sid])) $itemMap[$sid] = [];
+                $itemMap[$sid] ??= [];
                 $itemMap[$sid][] = [
                     'name' => (string) $r->mname,
                     'unit' => (string) ($r->munit ?? 'm²'),
                     'lines' => (int) $r->lines,
                     'qty' => round((float) $r->qty, 2),
-                    'value' => round((float) $r->val, 2),
+                    'value' => $this->canSeeMoney ? round((float) $r->val, 2) : 0.0,
                 ];
             }
             foreach ($itemMap as $sid => $list) {
@@ -317,11 +373,11 @@ class Suppliers extends Component
                 'notes' => (string) ($s->notes ?? ''),
                 'active' => (bool) ($s->is_active ?? true),
                 'receipts' => $count,
-                'total' => round($total, 2),
-                'month_total' => round((float) ($a->month_total ?? 0), 2),
-                'year_total' => round((float) ($a->year_total ?? 0), 2),
-                'avg' => $count > 0 ? round($total / $count, 2) : 0.0,
-                'share' => $grand > 0 ? round($total / $grand * 100, 1) : 0.0,
+                'total' => $this->canSeeMoney ? round($total, 2) : 0.0,
+                'month_total' => $this->canSeeMoney ? round((float) ($a->month_total ?? 0), 2) : 0.0,
+                'year_total' => $this->canSeeMoney ? round((float) ($a->year_total ?? 0), 2) : 0.0,
+                'avg' => $this->canSeeMoney && $count > 0 ? round($total / $count, 2) : 0.0,
+                'share' => $this->canSeeMoney && $grand > 0 ? round($total / $grand * 100, 1) : 0.0,
                 'first' => $first?->format('d M Y'),
                 'last' => $last?->format('d M Y'),
                 'recency' => $recency,
@@ -369,17 +425,19 @@ class Suppliers extends Component
 
     private function exportHead(): array
     {
-        return ['Nama Supplier', 'Narahubung', 'Telepon', 'Email', 'Alamat', 'Jumlah BPB', 'Total Pembelian', 'Rata-rata per BPB', 'Pembelian Bulan Ini', 'Pembelian Tahun Ini', 'Porsi %', 'Jenis Bahan', 'BPB Pertama', 'BPB Terakhir', 'Jeda (hari)', 'Status', 'Catatan'];
+        $h = ['Nama Supplier', 'Narahubung', 'Telepon', 'Email', 'Alamat', 'Jumlah BPB'];
+        if ($this->canSeeMoney) $h = array_merge($h, ['Total Pembelian', 'Rata-rata per BPB', 'Pembelian Bulan Ini', 'Pembelian Tahun Ini', 'Porsi %']);
+        return array_merge($h, ['Jenis Bahan', 'BPB Pertama', 'BPB Terakhir', 'Jeda (hari)', 'Status', 'Catatan']);
     }
 
     private function exportLine(array $r): array
     {
-        return [
-            $r['name'], $r['contact'], $r['phone'], $r['email'], $r['address'],
-            $r['receipts'], $r['total'], $r['avg'], $r['month_total'], $r['year_total'],
-            $r['share'], $r['material_count'], $r['first'] ?? '-', $r['last'] ?? '-',
+        $line = [$r['name'], $r['contact'], $r['phone'], $r['email'], $r['address'], $r['receipts']];
+        if ($this->canSeeMoney) $line = array_merge($line, [$r['total'], $r['avg'], $r['month_total'], $r['year_total'], $r['share']]);
+        return array_merge($line, [
+            $r['material_count'], $r['first'] ?? '-', $r['last'] ?? '-',
             $r['recency'] ?? '-', $r['active'] ? 'Aktif' : 'Nonaktif', $r['notes'],
-        ];
+        ]);
     }
 
     public function exportExcel()
@@ -450,10 +508,10 @@ class Suppliers extends Component
         foreach ($ranked as $i => $r) {
             $ranked[$i]['bar'] = $maxSpend > 0 ? max(4, (int) round($r['total'] / $maxSpend * 100)) : 4;
         }
-        $top = array_slice($ranked, 0, 5);
+        $top = $this->canSeeMoney ? array_slice($ranked, 0, 5) : [];
 
         $concentration = null;
-        if ($grand > 0 && !empty($ranked) && $ranked[0]['share'] >= 50) {
+        if ($this->canSeeMoney && $grand > 0 && !empty($ranked) && $ranked[0]['share'] >= 50) {
             $concentration = $ranked[0];
         }
 
@@ -463,21 +521,23 @@ class Suppliers extends Component
             if ($detail) {
                 $detail['receipts_list'] = [];
                 if ($this->hasReceipts) {
-                    $q = DB::table('purchase_receipts')->where('supplier_id', $this->detailId)
-                        ->orderByDesc('receipt_date')->orderByDesc('id')->limit(8);
-                    $detail['receipts_list'] = $q->get()->map(function ($x) {
-                        $items = $this->hasItems
-                            ? DB::table('purchase_receipt_items')->where('purchase_receipt_id', $x->id)->count()
-                            : 0;
-                        return [
-                            'id' => (int) $x->id,
-                            'bpb' => (string) $x->bpb_number,
-                            'date' => $x->receipt_date ? Carbon::parse($x->receipt_date)->format('d M Y') : '—',
-                            'doc' => (string) ($x->supplier_doc_number ?? ''),
-                            'total' => (float) $x->total_cost,
-                            'items' => $items,
-                        ];
-                    })->all();
+                    $list = DB::table('purchase_receipts')->where('supplier_id', $this->detailId)
+                        ->orderByDesc('receipt_date')->orderByDesc('id')->limit(8)->get();
+
+                    // jumlah item per BPB dalam SATU kueri
+                    $counts = $this->hasItems && $list->isNotEmpty()
+                        ? DB::table('purchase_receipt_items')->whereIn('purchase_receipt_id', $list->pluck('id'))
+                            ->selectRaw('purchase_receipt_id, COUNT(*) as c')->groupBy('purchase_receipt_id')->pluck('c', 'purchase_receipt_id')
+                        : collect();
+
+                    $detail['receipts_list'] = $list->map(fn($x) => [
+                        'id' => (int) $x->id,
+                        'bpb' => (string) $x->bpb_number,
+                        'date' => $x->receipt_date ? Carbon::parse($x->receipt_date)->format('d M Y') : '—',
+                        'doc' => (string) ($x->supplier_doc_number ?? ''),
+                        'total' => $this->canSeeMoney ? (float) $x->total_cost : 0.0,
+                        'items' => (int) ($counts[$x->id] ?? 0),
+                    ])->all();
                 }
             }
         }
@@ -490,6 +550,8 @@ class Suppliers extends Component
             'deleteTarget' => $deleteTarget,
             'top' => $top,
             'concentration' => $concentration,
+            'canWrite' => $this->canWrite(),
+            'canSeeMoney' => $this->canSeeMoney,
             'stats' => [
                 'total' => count($all),
                 'shown' => count($rows),

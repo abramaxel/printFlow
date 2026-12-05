@@ -24,6 +24,7 @@ class ProductionQueue extends Component
     public ?int $incidentOrderId = null;
     public string $incidentReason = 'material_short';
     public string $incidentNote = '';
+    public string $startOverrideReason = '';
 
     private const QUEUE = ['paid', 'processing', 'qc'];
 
@@ -95,7 +96,7 @@ class ProductionQueue extends Component
         $line  = "[KENDALA {$stamp}] {$label} — " . trim($this->incidentNote) . " (oleh {$actor})";
 
         DB::transaction(function () use ($order, $label, $line) {
-            $order->priority = 'high';
+            $order->priority = 'priority';   // CHECK DB: normal|priority|express
             $order->notes = trim((string) $order->notes) === '' ? $line : trim((string) $order->notes) . "\n" . $line;
             $order->save();
 
@@ -132,7 +133,7 @@ class ProductionQueue extends Component
         session()->flash('queue_success', 'Kendala dilaporkan. Pesanan ' . $order->invoice_number . ' ditandai prioritas tinggi.');
     }
 
-    public function confirmPrint(int $orderId): void
+        public function confirmPrint(int $orderId): void
     {
         $order = Order::where('status', 'paid')->find($orderId);
         if (!$order) {
@@ -140,69 +141,64 @@ class ProductionQueue extends Component
             return;
         }
 
+        $D = \App\Support\Decimal::class;
+
         try {
-            DB::transaction(function () use ($order) {
-                $items = $order->items()->get();
-                if ($items->isEmpty()) throw new \RuntimeException('Pesanan belum memiliki item.');
+            DB::transaction(function () use ($order, $D) {
+                $itemIds = $order->items()->pluck('id');
+                $batches = \App\Models\ProductionBatch::whereIn('order_item_id', $itemIds)
+                    ->where('status', '!=', 'cancelled')->orderBy('id')->lockForUpdate()->get();
 
-                $need = [];
-                foreach ($items as $it) {
-                    $mid = (int) $it->material_id;
-                    if ($mid <= 0) continue;
-                    $need[$mid] = ($need[$mid] ?? 0) + $this->itemNeed($it);
+                if ($batches->isEmpty()) {
+                    throw new \RuntimeException('Pesanan belum disinkronisasi MRP. Verifikasi pembayaran ulang terlebih dahulu.');
                 }
-                if (empty($need)) throw new \RuntimeException('Tidak ada kebutuhan bahan yang bisa dihitung.');
 
-                $locked = [];
-                foreach ($need as $mid => $qty) {
-                    $m = Material::whereKey($mid)->lockForUpdate()->first();
-                    if (!$m) throw new \RuntimeException('Bahan baku tidak ditemukan.');
-                    $net = (float) $m->stock - (float) $m->stock_reserved;
-                    if ($qty > $net + 0.0001) {
-                        throw new \RuntimeException('Stok ' . $m->name . ' kurang. Butuh ' . number_format($qty, 2) . ', tersedia ' . number_format(max(0, $net), 2) . ' ' . ($m->unit ?? '') . '.');
+                $eng = app(\App\Services\MrpEngine::class);
+                $waiting = [];
+
+                foreach ($batches as $b) {
+                    if ($b->status !== 'pending') continue;
+
+                    $reqs = $b->requirements()->get();
+                    $hasShortage = $reqs->contains(fn ($r) => $D::isPos($r->shortage_quantity));
+
+                    if ($hasShortage) { $waiting[] = $b; continue; }
+
+                    // Ambil bahan lewat service teruji: FIFO, batas N+Rb, potong batch, lepas reservasi
+                    foreach ($reqs as $r) {
+                        $need = $D::sub($r->gross_after_rounding, $r->issued_quantity);
+                        if (!$D::isPos($need)) continue;
+
+                        $eng->issueMaterial(
+                            $b, $r->material_id, $need, null, null,
+                            'print:' . $b->id . ':' . $r->material_id . ':' . $b->rework_cycle
+                        );
                     }
-                    $locked[$mid] = $m;
+
+                    $b->update(['status' => 'in_production', 'started_at' => now()]);
                 }
 
-                $cols = Schema::hasTable('material_movements') ? Schema::getColumnListing('material_movements') : [];
-
-                foreach ($need as $mid => $qty) {
-                    $m = $locked[$mid];
-                    $m->stock = max(0, round((float) $m->stock - $qty, 4));
-                    $m->stock_reserved = max(0, round((float) $m->stock_reserved - $qty, 4));
-                    $m->save();
-
-                    if (!empty($cols)) {
-                        $unitCost = (float) ($m->price_per_m2 ?? 0);
-                        $map = [
-                            'material_id'    => $m->id,
-                            'movement_type'  => 'out',
-                            'sub_type'       => 'production',
-                            'quantity'       => $qty,
-                            'unit'           => $m->unit ?? 'm2',
-                            'unit_cost'      => $unitCost,
-                            'total_cost'     => round($unitCost * $qty, 2),
-                            'movement_date'  => now()->toDateString(),
-                            'reference_type' => 'order',
-                            'reference_id'   => $order->id,
-                            'notes'          => 'Ambil bahan untuk produksi ' . $order->invoice_number,
-                            'user_id'        => auth()->id(),
-                        ];
-                        $data = [];
-                        foreach ($map as $k => $v) {
-                            if (in_array($k, $cols, true) && !is_null($v)) $data[$k] = $v;
-                        }
-                        if (in_array('created_at', $cols, true)) $data['created_at'] = now();
-                        if (in_array('updated_at', $cols, true)) $data['updated_at'] = now();
-                        if (isset($data['material_id'])) {
-                            try { DB::table('material_movements')->insert($data); } catch (\Throwable $e) {}
-                        }
+                // PR-03: kekurangan bahan = peringatan + alasan, bukan blokir keras
+                if (!empty($waiting)) {
+                    $reason = trim($this->startOverrideReason);
+                    if ($reason === '') {
+                        throw new \RuntimeException(
+                            'Bahan kurang untuk batch: ' . collect($waiting)->pluck('batch_number')->implode(', ')
+                            . '. Isi alasan keputusan untuk tetap memulai, atau tunggu bahan datang.'
+                        );
+                    }
+                    foreach ($waiting as $b) {
+                        \App\Models\DecisionOverride::record(
+                            'production', 'ProductionBatch', $b->id, 'START_WITH_SHORTAGE',
+                            'Memulai produksi meski bahan kurang.', $reason,
+                            ['shortage' => $b->requirements()->sum('shortage_quantity')]
+                        );
+                        $b->update(['status' => 'in_production', 'started_at' => now()]);
                     }
                 }
 
                 $from = $order->status;
-                $order->status = 'processing';
-                $order->save();
+                $order->forceFill(['status' => 'processing'])->save();
                 $this->logHistory($order, $from, 'processing', 'Konfirmasi ambil bahan & mulai cetak.');
             });
         } catch (\Throwable $e) {
@@ -210,6 +206,7 @@ class ProductionQueue extends Component
             return;
         }
 
+        $this->startOverrideReason = '';
         session()->flash('queue_success', 'Bahan diambil dari gudang. Pesanan ' . $order->invoice_number . ' masuk tahap cetak.');
     }
 
@@ -299,7 +296,7 @@ class ProductionQueue extends Component
         $services  = Service::whereIn('id', array_unique($serviceIds))->get()->keyBy('id');
         $sizes     = Size::whereIn('id', array_unique($sizeIds))->get()->keyBy('id');
 
-        $approvedPrs = PurchaseRequest::whereIn('status', ['approved', 'ordered'])
+        $approvedPrs = PurchaseRequest::whereIn('status', ['approved', 'partially_received'])
             ->get(['id', 'material_id', 'pr_number', 'requested_quantity', 'unit'])
             ->keyBy('material_id');
 
@@ -322,7 +319,7 @@ class ProductionQueue extends Component
 
                 $stock    = (float) ($m->stock ?? 0);
                 $reserved = (float) ($m->stock_reserved ?? 0);
-                $net      = $stock - $reserved;
+                $net      = $m ? (float) $m->n : 0.0;   // N = U - R, bukan S - R
 
                 if ($m) {
                     $mid = (int) $m->id;
@@ -347,16 +344,24 @@ class ProductionQueue extends Component
                 ];
             }
 
+            // Reservasi milik pesanan ini boleh dipakai (UC-15: Q <= N + Rb)
+            $rbByMaterial = [];
+            $orderBatchIds = \App\Models\ProductionBatch::whereIn('order_item_id', $o->items->pluck('id'))->pluck('id');
+            foreach (\App\Models\MaterialReservation::whereIn('production_batch_id', $orderBatchIds)->active()->get() as $res) {
+                $rbByMaterial[$res->material_id] = ($rbByMaterial[$res->material_id] ?? 0) + (float) $res->reserved_quantity;
+            }
+
             $blocked = false;
             foreach ($needByMaterial as $mid => $qty) {
                 $m = $materials[$mid] ?? null;
-                $net = $m ? ((float) $m->stock - (float) $m->stock_reserved) : 0;
-                if ($qty > $net + 0.0001) { $blocked = true; break; }
+                $free = $m ? (float) $m->n : 0.0;
+                $limit = $free + ($rbByMaterial[$mid] ?? 0);
+                if ($qty > $limit + 0.0001) { $blocked = true; break; }
             }
 
             $incomingRows = [];
             foreach ($items as $i => $row) {
-                $items[$i]['short'] = $row['need'] > $row['net'] + 0.0001;
+                $items[$i]['short'] = $row['need'] > ($row['net'] + ($rbByMaterial[$row['material_id']] ?? 0)) + 0.0001;
                 $items[$i]['ratio'] = $row['need'] > 0 ? min(100, (int) round(max(0, $row['net']) / $row['need'] * 100)) : 100;
 
                 $apr = $approvedPrs[$row['material_id']] ?? null;

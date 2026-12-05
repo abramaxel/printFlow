@@ -10,13 +10,11 @@ return new class extends Migration
     {
         Schema::create('services', function (Blueprint $table) {
             $table->id();
-            // Relasi ke tabel categories (ID 1 = Jenis Layanan)
             $table->foreignId('category_id')->constrained()->cascadeOnDelete();
-            
-            $table->string('name');           // Contoh: "Print Only", "Direct to Fabric"
-            $table->string('slug')->unique(); // Contoh: "print-only"
-            $table->text('description')->nullable(); // Penjelasan layanan
-            $table->decimal('price_per_m2', 10, 2)->default(0); // Harga dasar per m2
+            $table->string('name');
+            $table->string('slug')->unique();
+            $table->text('description')->nullable();
+            $table->decimal('price_per_m2', 10, 2)->default(0);
             $table->boolean('is_active')->default(true);
             $table->timestamps();
         });

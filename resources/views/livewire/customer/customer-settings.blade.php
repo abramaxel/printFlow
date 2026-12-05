@@ -506,6 +506,22 @@
                                                 <p class="mt-2.5 text-sm text-gray-400">Tidak dicetak di invoice — hanya membantu kurir menemukan lokasi Anda.</p>
                                             </div>
 
+                                            <div class="rounded-2xl bg-amber-50 border border-amber-200 p-4">
+                                                <label for="f-email-pw" class="block text-base font-extrabold text-amber-900 mb-2">Kata Sandi Anda</label>
+                                                <div class="relative">
+                                                    <span class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-amber-500">{!! $sic('lock', 'w-5 h-5') !!}</span>
+                                                    <input id="f-email-pw" wire:model="email_password" type="password" autocomplete="current-password"
+                                                           placeholder="Wajib diisi hanya bila mengubah email"
+                                                           @error('email_password') aria-invalid="true" @enderror
+                                                           class="st-field w-full pl-12 pr-4 py-3.5 text-base border border-amber-300 rounded-2xl bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/25 @error('email_password') border-red-400 bg-red-50 @enderror">
+                                                </div>
+                                                @error('email_password')
+                                                    <p class="mt-2 text-sm font-semibold text-red-600">{{ $message }}</p>
+                                                @else
+                                                    <p class="mt-2 text-sm text-amber-800">Mengubah email memerlukan konfirmasi sandi. Setelah email diganti, status verifikasi direset dan Anda perlu memverifikasi email baru.</p>
+                                                @enderror
+                                            </div>
+
                                             <div class="flex flex-wrap items-center gap-3 pt-1">
                                                 <button type="submit" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-brand-600 text-white text-base font-extrabold hover:bg-brand-700 shadow-md shadow-brand-900/20 hover:-translate-y-0.5 transition-all disabled:opacity-60" wire:loading.attr="disabled" wire:target="saveProfile">
                                                     <span wire:loading.remove wire:target="saveProfile" class="inline-flex items-center gap-2">{!! $sic('save', 'w-4 h-4') !!} Simpan Perubahan</span>

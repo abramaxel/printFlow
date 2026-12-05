@@ -22,6 +22,8 @@ class OrderItem extends Model
         'discount',
         'final_subtotal',
         'design_file',
+        'design_option',
+        'design_fee',
         'notes',
         'duration_id', 
         'duration_name',
@@ -31,11 +33,12 @@ class OrderItem extends Model
     ];
 
     protected $casts = [
-        'area_m2' => 'decimal:2',
+        'area_m2' => 'decimal:4',
         'unit_price_service' => 'decimal:2',
         'unit_price_material' => 'decimal:2',
         'subtotal' => 'decimal:2',
         'design_file' => 'array',
+        'design_fee' => 'decimal:2',
         'duration_multiplier' => 'decimal:2',
         'duration_fee'        => 'decimal:2',
     ];

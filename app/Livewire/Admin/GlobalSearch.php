@@ -12,6 +12,14 @@ class GlobalSearch extends Component
 {
     public string $q = '';
 
+    public function mount(): void
+    {
+        $role = (string) (auth()->user()->role ?? '');
+        if (!in_array($role, ['owner', 'super_admin', 'admin', 'cs', 'produksi', 'production'], true)) {
+            abort(403, 'Pencarian global hanya untuk staf internal.');
+        }
+    }
+
     public function render()
     {
         $role = auth()->user()->role ?? '';

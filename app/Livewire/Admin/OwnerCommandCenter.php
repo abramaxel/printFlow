@@ -14,6 +14,7 @@ use App\Models\MaterialMovement;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use App\Support\StockMetrics;
 
 class OwnerCommandCenter extends Component
 {
@@ -85,19 +86,22 @@ class OwnerCommandCenter extends Component
         }
 
         // Stok (1 query, hitung di PHP)
-        $materials = Material::where('is_active', true)->get(['id', 'name', 'unit', 'stock', 'stock_reserved', 'minimum_stock']);
-        $net = fn($m) => (float)$m->stock - (float)$m->stock_reserved;
-        $overReserved = $materials->filter(fn($m) => $net($m) < 0)->sortBy($net)->values();
-        $ropUnset = $materials->filter(fn($m) => (float)$m->minimum_stock == 0)->count();
-        $stockAlerts = $materials->filter(fn($m) => $net($m) <= (float)$m->minimum_stock)->sortBy($net)->take(6)->values();
-        $stockCriticalCount = $materials->filter(fn($m) => $net($m) <= (float)$m->minimum_stock)->count();
+        $materials = Material::where('is_active', true)->get();
+        $metrics = StockMetrics::forMaterials($materials);
+        $nOf = fn($m) => (float) ($metrics[(int) $m->id]['n'] ?? 0);
+        $isCritical = fn($m) => in_array($metrics[(int) $m->id]['status'] ?? 'aman', ['mendesak', 'peringatan'], true);
+
+        $overReserved = $materials->filter(fn($m) => $nOf($m) < 0)->sortBy($nOf)->values();
+        $ropUnset = $materials->filter(fn($m) => (float) $m->minimum_stock == 0)->count();
+        $stockAlerts = $materials->filter($isCritical)->sortBy($nOf)->take(6)->values();
+        $stockCriticalCount = $materials->filter($isCritical)->count();
 
         // Purchasing
         $prRow = PurchaseRequest::where('status', 'pending')
             ->selectRaw('COUNT(*) as c, COALESCE(SUM(estimated_cost),0) as v')
             ->selectRaw("SUM(CASE WHEN urgency = 'critical' THEN 1 ELSE 0 END) as crit")->first();
         $prPending = (int)($prRow->c ?? 0); $prValue = (float)($prRow->v ?? 0); $prCritical = (int)($prRow->crit ?? 0);
-        $prAwaiting = PurchaseRequest::whereIn('status', ['approved', 'ordered'])->count();
+        $prAwaiting = PurchaseRequest::whereIn('status', ['approved', 'partially_received'])->count();
         $recentPrs = PurchaseRequest::with('material')->where('status', 'pending')
             ->orderByRaw("CASE WHEN urgency='critical' THEN 0 ELSE 1 END")->latest()->limit(4)->get();
         $recRow = PurchaseReceipt::whereBetween('receipt_date', [$start->toDateString(), $today])
@@ -157,7 +161,9 @@ class OwnerCommandCenter extends Component
     private function servicesWithoutBom(): int
     {
         if (!Schema::hasTable('service_boms') || !Schema::hasColumn('service_boms', 'service_id')) return 0;
-        return Service::where('is_active', true)->whereNotIn('id', DB::table('service_boms')->select('service_id'))->count();
+        return Service::where('is_active', true)
+            ->whereNotIn('id', DB::table('service_boms')->where('is_active', true)->select('service_id'))
+            ->count();
     }
 
     private function expiryAlerts(): array

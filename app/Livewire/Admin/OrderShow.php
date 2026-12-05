@@ -449,16 +449,28 @@ class OrderShow extends Component
         $inv = Invoice::find((int) ($row->invoice_id ?? 0));
         if (!$inv || (int) $inv->order_id !== $this->orderId) return;
 
-        $data = [];
-        if ($this->has('payments', 'status')) $data['status'] = 'verified';
-        if ($this->has('payments', 'verified_at')) $data['verified_at'] = now();
-        if ($this->has('payments', 'verified_by')) $data['verified_by'] = auth()->id();
-        if ($this->has('payments', 'updated_at')) $data['updated_at'] = now();
+        if ((string) ($row->status ?? '') === 'verified') {
+            session()->flash('os_success', 'Pembayaran ini sudah diverifikasi sebelumnya.');
+            return;
+        }
 
-        DB::table('payments')->where('id', $id)->update($data);
-        $this->recalcInvoice($inv->id);
+        try {
+            DB::transaction(function () use ($id, $inv) {
+                $data = [];
+                if ($this->has('payments', 'status')) $data['status'] = 'verified';
+                if ($this->has('payments', 'verified_at')) $data['verified_at'] = now();
+                if ($this->has('payments', 'verified_by')) $data['verified_by'] = auth()->id();
+                if ($this->has('payments', 'updated_at')) $data['updated_at'] = now();
 
-        session()->flash('os_success', 'Pembayaran diverifikasi. Status tagihan diperbarui otomatis.');
+                DB::table('payments')->where('id', $id)->update($data);
+                $this->recalcInvoice($inv->id);
+            });
+        } catch (\Throwable $e) {
+            session()->flash('os_error', 'Gagal memverifikasi pembayaran: ' . $e->getMessage());
+            return;
+        }
+
+        session()->flash('os_success', 'Pembayaran diverifikasi. Status tagihan & reservasi bahan diperbarui.');
     }
 
     public function rejectPayment($id): void
@@ -467,15 +479,29 @@ class OrderShow extends Component
 
         $row = DB::table('payments')->find($id);
         if (!$row) return;
+
         $inv = Invoice::find((int) ($row->invoice_id ?? 0));
         if (!$inv || (int) $inv->order_id !== $this->orderId) return;
 
-        $data = [];
-        if ($this->has('payments', 'status')) $data['status'] = 'rejected';
-        if ($this->has('payments', 'updated_at')) $data['updated_at'] = now();
-        DB::table('payments')->where('id', $id)->update($data);
+        if ((string) ($row->status ?? '') === 'rejected') {
+            session()->flash('os_success', 'Bukti ini sudah ditolak sebelumnya.');
+            return;
+        }
 
-        $this->recalcInvoice($inv->id);
+        try {
+            DB::transaction(function () use ($id, $inv) {
+                $data = [];
+                if ($this->has('payments', 'status')) $data['status'] = 'rejected';
+                if ($this->has('payments', 'updated_at')) $data['updated_at'] = now();
+                DB::table('payments')->where('id', $id)->update($data);
+
+                $this->recalcInvoice($inv->id);
+            });
+        } catch (\Throwable $e) {
+            session()->flash('os_error', 'Gagal menolak bukti: ' . $e->getMessage());
+            return;
+        }
+
         session()->flash('os_success', 'Bukti pembayaran ditolak. Nominal tidak dihitung ke tagihan.');
     }
 
@@ -492,17 +518,34 @@ class OrderShow extends Component
                 ->sum('amount');
         }
 
-        $total = (float) $inv->total_amount;
-        $status = $paid <= 0 ? 'unpaid' : ($paid + 0.01 >= $total ? 'paid' : 'partial');
+        $total  = (float) $inv->total_amount;
+        $isPaid = $paid + 0.01 >= $total;
+        $status = $paid <= 0 ? 'unpaid' : ($isPaid ? 'paid' : 'partial');
 
-        $fill = ['total_paid' => round($paid, 2)];
-        if ($this->has('invoices', 'status')) $fill['status'] = $status;
-        $inv->forceFill($fill)->save();
+        $inv->forceFill(['total_paid' => round($paid, 2), 'status' => $status])->save();
 
         $o = Order::find($inv->order_id);
-        if ($o && $paid + 0.01 >= $total && in_array($o->status, ['waiting_invoice', 'unpaid'], true)) {
+        if (!$o) return;
+
+        // UC-10: pesanan terbayar -> sinkronisasi & reservasi (UC-11)
+        if ($isPaid && in_array($o->status, ['waiting_invoice', 'unpaid'], true)) {
+            $from = $o->status;
             $o->forceFill(['status' => 'paid'])->save();
-            $this->logHistory($o, 'paid', 'Tagihan lunas. Pesanan siap masuk antrian produksi.');
+            $this->logHistory($o, 'paid', 'Tagihan lunas. Pesanan siap masuk antrian produksi.', $from);
+
+            $res = app(\App\Services\MrpEngine::class)->reserveOrderStock($o);
+
+            $msg = 'MRP: ' . count($res['reserved']) . ' batch siap, '
+                 . count($res['waiting']) . ' menunggu bahan, '
+                 . count($res['blocked']) . ' perlu perhatian.';
+            session()->flash('os_mrp', $msg);
+        }
+
+        // Pembayaran tidak lagi lunas SEBELUM produksi -> lepas reservasi
+        if (!$isPaid && $o->status === 'paid') {
+            app(\App\Services\MrpEngine::class)->releaseOrderStock($o);
+            $o->forceFill(['status' => 'unpaid'])->save();
+            $this->logHistory($o, 'unpaid', 'Pembayaran tidak lagi lunas; reservasi bahan dilepas.', 'paid');
         }
     }
 
@@ -510,27 +553,54 @@ class OrderShow extends Component
     {
         if (!$this->canManage()) return;
         $o = Order::find($this->orderId);
-        if (!$o || $o->status !== 'shipping') return;
+        if (!$o) return;
 
-        $o->forceFill(['status' => 'completed'])->save();
-        $this->logHistory($o, 'completed', 'Pesanan diserahkan ke pelanggan dan dinyatakan selesai.');
+        $itemIds = \App\Models\OrderItem::where('order_id', $o->id)->pluck('id');
+        $batches = \App\Models\ProductionBatch::whereIn('order_item_id', $itemIds)
+            ->where('status', '!=', 'cancelled')->get();
 
-        session()->flash('os_success', 'Pesanan ditandai selesai.');
+        if ($batches->isEmpty()) {
+            session()->flash('os_error', 'Belum ada batch produksi. Pesanan tidak dapat dinyatakan selesai.');
+            return;
+        }
+
+        $pending = $batches->filter(fn ($b) => !in_array($b->status, ['delivered', 'selesai_parsial'], true));
+        if ($pending->isNotEmpty()) {
+            session()->flash('os_error', 'Masih ada batch belum dikirim: ' . $pending->pluck('batch_number')->implode(', ') . '. Gunakan menu Pengiriman (UC-24).');
+            return;
+        }
+
+        if ($o->status !== 'completed') {
+            $from = $o->status;
+            $o->forceFill(['status' => 'completed'])->save();
+            $this->logHistory($o, 'completed', 'Semua batch produksi dikirim/selesai parsial.', $from);
+        }
+
+        session()->flash('os_success', 'Pesanan dinyatakan selesai.');
     }
 
     public function cancelOrder(): void
     {
         if (!$this->canManage()) return;
         $o = Order::find($this->orderId);
-        if (!$o || !in_array($o->status, ['waiting_invoice', 'unpaid'], true)) return;
+        if (!$o || !in_array($o->status, ['waiting_invoice', 'unpaid', 'paid'], true)) return;
 
-        $o->forceFill(['status' => 'cancelled'])->save();
-        $this->logHistory($o, 'cancelled', 'Pesanan dibatalkan sebelum produksi berjalan.');
+        try {
+            DB::transaction(function () use ($o) {
+                app(\App\Services\MrpEngine::class)->releaseOrderStock($o);
+                $from = $o->status;
+                $o->forceFill(['status' => 'cancelled'])->save();
+                $this->logHistory($o, 'cancelled', 'Pesanan dibatalkan; reservasi bahan dilepas.', $from);
+            });
+        } catch (\Throwable $e) {
+            session()->flash('os_error', 'Gagal membatalkan pesanan: ' . $e->getMessage());
+            return;
+        }
 
-        session()->flash('os_success', 'Pesanan dibatalkan. Tidak ada bahan yang terpakai.');
+        session()->flash('os_success', 'Pesanan dibatalkan. Reservasi bahan dilepas.');
     }
 
-    private function logHistory(Order $o, string $to, string $note): void
+    private function logHistory(Order $o, string $to, string $note, ?string $from = null): void
     {
         if (!$this->hasHistory) return;
         try {
@@ -538,6 +608,9 @@ class OrderShow extends Component
             $map = [
                 'order_id' => $o->id,
                 'user_id' => auth()->id(),
+                'actor_role' => auth()->user()?->role ?? 'system',
+                'action' => 'status_change',
+                'old_status' => $from,
                 'changed_by' => auth()->id(),
                 'to_status' => $to,
                 'new_status' => $to,
@@ -648,6 +721,9 @@ class OrderShow extends Component
                 'final' => round($final, 2),
                 'notes' => (string) ($it->notes ?? ''),
                 'files' => $files,
+                'design_option' => (string) ($it->design_option ?? 'upload'),
+                'design_fee' => round((float) ($it->design_fee ?? 0), 2),
+                'design_service' => ((string) ($it->design_option ?? 'upload')) === 'service',
             ];
         }
 

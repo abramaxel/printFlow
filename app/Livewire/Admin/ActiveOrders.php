@@ -10,6 +10,14 @@ class ActiveOrders extends Component
 
     public $search = '';
 
+    public function mount(): void
+    {
+        $role = (string) (auth()->user()->role ?? '');
+        if (!in_array($role, ['owner', 'super_admin', 'admin', 'cs', 'produksi', 'production'], true)) {
+            abort(403, 'Pesanan aktif hanya untuk staf internal.');
+        }
+    }
+
     public function render()
     {
         // Hanya ambil pesanan yang sedang aktif, urutkan berdasarkan deadline terdekat

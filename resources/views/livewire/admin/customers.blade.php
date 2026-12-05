@@ -394,7 +394,7 @@
                                     @endif
                                     <button type="button" wire:click="openDetail({{ $p['id'] }})" title="Profil lengkap" class="w-9 h-9 flex items-center justify-center rounded-xl bg-ice-100 text-brand-700 hover:bg-ice-200 transition-colors">{!! $cic('eye', 'w-4 h-4') !!}</button>
                                     <button type="button" wire:click="openEdit({{ $p['id'] }})" title="Edit data" class="w-9 h-9 flex items-center justify-center rounded-xl bg-brand-600 text-white hover:bg-brand-700 transition-colors">{!! $cic('edit', 'w-4 h-4') !!}</button>
-                                    <button type="button" wire:click="toggleStatus({{ $p['id'] }})" wire:confirm="Ubah status aktif/non-aktif pelanggan ini? Riwayat transaksi tidak dihapus." title="Aktif / Non-aktif" class="w-9 h-9 flex items-center justify-center rounded-xl {{ $p['status'] === 'active' ? 'bg-red-50 text-red-600 hover:bg-red-100' : 'bg-signal-100 text-signal-700 hover:bg-signal-200' }} transition-colors">{!! $cic($p['status'] === 'active' ? 'pause' : 'check', 'w-4 h-4') !!}</button>
+                                    <button type="button" wire:click="{{ $p['status'] === 'active' ? 'openSuspend' : 'toggleStatus' }}({{ $p['id'] }})" title="Aktif / Non-aktif" class="w-9 h-9 flex items-center justify-center rounded-xl {{ $p['status'] === 'active' ? 'bg-red-50 text-red-600 hover:bg-red-100' : 'bg-signal-100 text-signal-700 hover:bg-signal-200' }} transition-colors">{!! $cic($p['status'] === 'active' ? 'pause' : 'check', 'w-4 h-4') !!}</button>
                                 </div>
                             </div>
                         </div>
@@ -648,7 +648,13 @@
                         <textarea wire:model="eNotes" rows="3" maxlength="1000" placeholder="Contoh: klien korporat, selalu minta proof dulu, bayar via transfer bendahara."
                                   class="cr-scroll w-full px-4 py-3 text-base border border-ice-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 resize-y"></textarea>
                     </div>
-                    <div class="flex flex-wrap gap-2.5 pt-1">
+                                        <div class="rounded-xl bg-amber-50 border border-amber-200 p-4">
+                        <label class="block text-sm font-extrabold text-amber-900 mb-1.5">Alasan Penonaktifan Akun</label>
+                        <textarea wire:model="statusReason" rows="2" maxlength="300" placeholder="Wajib bila mengubah status ke Non-aktif. Contoh: tagihan menunggak 90 hari."
+                                  class="w-full px-4 py-3 text-base border border-amber-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/25"></textarea>
+                        @error('statusReason') <p class="mt-1.5 text-sm font-semibold text-red-600">{{ $message }}</p> @enderror
+                    </div>
+<div class="flex flex-wrap gap-2.5 pt-1">
                         <button type="submit" class="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-brand-600 text-signal-300 text-base font-extrabold hover:bg-brand-700 transition-colors disabled:opacity-60" wire:loading.attr="disabled" wire:target="saveEdit">
                             <span wire:loading.remove wire:target="saveEdit">Simpan Perubahan</span>
                             <span wire:loading wire:target="saveEdit">Menyimpan...</span>
@@ -715,6 +721,29 @@
                         <button type="button" wire:click="closeCreate" class="px-5 py-3.5 rounded-2xl bg-ice-200 text-brand-800 text-base font-bold hover:bg-ice-300 transition-colors">Batal</button>
                     </div>
                 </form>
+            </div>
+        </div>
+    @endif
+    @if($suspendId)
+        <div class="fixed inset-0 z-[70] flex items-center justify-center bg-brand-950/60 backdrop-blur-sm p-4">
+            <div class="w-full max-w-md rounded-3xl bg-white shadow-2xl overflow-hidden">
+                <div class="px-6 py-4 bg-red-600 text-white flex items-center justify-between gap-3">
+                    <p class="text-base font-extrabold">Nonaktifkan Pelanggan</p>
+                    <button type="button" wire:click="closeSuspend" class="w-8 h-8 rounded-lg bg-white/15 hover:bg-white/25 flex items-center justify-center">{!! $cic('x','w-4 h-4') !!}</button>
+                </div>
+                <div class="p-6 space-y-4">
+                    <div class="rounded-xl bg-amber-50 border border-amber-200 p-4">
+                        <label class="block text-sm font-extrabold text-amber-900 mb-1.5">Alasan Penonaktifan <span class="text-red-500">*</span></label>
+                        <textarea wire:model="statusReason" rows="3" maxlength="300" placeholder="Contoh: tagihan menunggak lebih dari 90 hari."
+                                  class="w-full px-4 py-3 text-base border border-amber-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/25"></textarea>
+                        @error('statusReason') <p class="mt-1.5 text-sm font-semibold text-red-600">{{ $message }}</p> @enderror
+                        <p class="mt-1.5 text-[11px] text-amber-800">Riwayat transaksi tetap aman. Alasan dicatat pada jejak audit.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2.5">
+                        <button type="button" wire:click="confirmSuspend" class="flex-1 px-5 py-3.5 rounded-2xl bg-red-600 text-white text-base font-extrabold hover:bg-red-700">Nonaktifkan</button>
+                        <button type="button" wire:click="closeSuspend" class="px-5 py-3.5 rounded-2xl bg-ice-200 text-brand-800 text-base font-bold hover:bg-ice-300">Batal</button>
+                    </div>
+                </div>
             </div>
         </div>
     @endif

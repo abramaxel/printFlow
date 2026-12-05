@@ -10,6 +10,10 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\Rules\Password;
+use App\Models\User;
 
 #[Layout('components.layouts.customer')]
 #[Title('Pengaturan Akun')]
@@ -26,6 +30,7 @@ class CustomerSettings extends Component
     public $avatar = null; // Untuk Livewire file upload
     public ?string $current_avatar = null; // Path avatar yang sedang aktif
 
+    public string $email_password = '';
     public string $current_password = '';
     public string $password = '';
     public string $password_confirmation = '';
@@ -87,7 +92,7 @@ class CustomerSettings extends Component
 
         $data = $this->validate([
             'name'           => 'required|string|min:3|max:255',
-            'email'          => ['required', 'email:rfc', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'email'          => 'required|email:rfc|max:255',
             'phone'          => ['nullable', 'string', 'max:30', 'regex:/^[0-9+\-\s().]+$/'],
             'address'        => 'nullable|string|max:1000',
             'address_detail' => 'nullable|string|max:500',
@@ -96,28 +101,64 @@ class CustomerSettings extends Component
             'name.min'           => 'Nama lengkap minimal 3 karakter.',
             'email.required'     => 'Alamat email wajib diisi.',
             'email.email'        => 'Format alamat email tidak valid.',
-            'email.unique'       => 'Email ini sudah digunakan akun lain.',
             'phone.regex'        => 'Nomor hanya boleh berisi angka, spasi, +, -, dan tanda kurung.',
             'phone.max'          => 'Nomor telepon terlalu panjang.',
             'address.max'        => 'Alamat lengkap maksimal 1000 karakter.',
             'address_detail.max' => 'Detail alamat / patokan maksimal 500 karakter.',
         ]);
 
-        $data['phone']          = trim((string) ($data['phone'] ?? ''));
-        $data['address']        = trim((string) ($data['address'] ?? ''));
-        $data['address_detail'] = trim((string) ($data['address_detail'] ?? ''));
+        $email = mb_strtolower(trim((string) $data['email']));
+        $emailChanged = $email !== mb_strtolower((string) $user->email);
 
-        $user->forceFill($data)->save();
+        // Unik tanpa memandang huruf besar-kecil
+        if (User::whereRaw('LOWER(email) = ?', [$email])->where('id', '!=', $user->id)->exists()) {
+            $this->addError('email', 'Email ini sudah digunakan akun lain.');
+            return;
+        }
+
+        // Ubah email = perubahan sensitif: wajib konfirmasi sandi
+        if ($emailChanged) {
+            if (trim($this->email_password) === '') {
+                $this->addError('email_password', 'Masukkan kata sandi Anda untuk mengubah email.');
+                return;
+            }
+            if (!Hash::check($this->email_password, $user->password)) {
+                $this->addError('email_password', 'Kata sandi salah.');
+                return;
+            }
+        }
+
+        $fill = [
+            'name'           => trim((string) $data['name']),
+            'email'          => $email,
+            'phone'          => trim((string) ($data['phone'] ?? '')),
+            'address'        => trim((string) ($data['address'] ?? '')),
+            'address_detail' => trim((string) ($data['address_detail'] ?? '')),
+        ];
+        if ($emailChanged) $fill['email_verified_at'] = null;
+
+        DB::transaction(function () use ($user, $fill) {
+            $user->forceFill($fill)->save();
+        });
         Auth::setUser($user);
 
-        $this->name           = (string) $data['name'];
-        $this->email          = (string) $data['email'];
-        $this->phone          = $data['phone'];
-        $this->address        = $data['address'];
-        $this->address_detail = $data['address_detail'];
+        $this->name           = $fill['name'];
+        $this->email          = $fill['email'];
+        $this->phone          = $fill['phone'];
+        $this->address        = $fill['address'];
+        $this->address_detail = $fill['address_detail'];
+        $this->email_password = '';
         $this->original       = $this->snapshot();
 
-        session()->flash('success', 'Perubahan profil berhasil disimpan.');
+        if ($emailChanged) {
+            if (method_exists($user, 'sendEmailVerificationNotification')) {
+                try { $user->sendEmailVerificationNotification(); } catch (\Throwable $e) {}
+            }
+            session()->flash('success', 'Email diperbarui. Status verifikasi direset — silakan verifikasi email baru Anda.');
+        } else {
+            session()->flash('success', 'Perubahan profil berhasil disimpan.');
+        }
+
         $this->dispatch('profile-saved');
     }
 
@@ -132,8 +173,8 @@ class CustomerSettings extends Component
         $this->resetErrorBag(['name', 'email', 'phone', 'address', 'address_detail']);
         $this->dispatch('profile-reset');
     }
-
-        public function saveAvatar(): void
+    
+    public function saveAvatar(): void
     {
         $this->validate([
             'avatar' => 'required|image|mimes:jpeg,png,jpg,webp|max:2048',
@@ -145,14 +186,21 @@ class CustomerSettings extends Component
         ]);
 
         $user = Auth::user();
+        $old = (string) ($user->avatar ?? '');
 
-        if ($user->avatar && Storage::disk('public')->exists($user->avatar)) {
-            Storage::disk('public')->delete($user->avatar);
+        // Simpan BARU dulu; hapus lama hanya setelah berhasil
+        $path = $this->avatar->store('avatars', 'public');
+        if (!$path) {
+            $this->addError('avatar', 'Gagal menyimpan foto. Coba lagi.');
+            return;
         }
 
-        $path = $this->avatar->store('avatars', 'public');
         $user->forceFill(['avatar' => $path])->save();
         Auth::setUser($user);
+
+        if ($old !== '' && $old !== $path && Storage::disk('public')->exists($old)) {
+            Storage::disk('public')->delete($old);
+        }
 
         $this->current_avatar = $path;
         $this->avatar = null;
@@ -182,17 +230,24 @@ class CustomerSettings extends Component
     {
         $user = Auth::user();
 
+        $key = 'cust-pw:' . $user->id;
+        if (RateLimiter::tooManyAttempts($key, 5)) {
+            $this->addError('current_password', 'Terlalu banyak percobaan. Coba lagi dalam ' . RateLimiter::availableIn($key) . ' detik.');
+            return;
+        }
+
         $this->validate([
             'current_password' => 'required',
-            'password'         => 'required|string|min:8|confirmed',
+            'password'         => ['required', 'confirmed', Password::min(8)->letters()->numbers()],
         ], [
             'current_password.required' => 'Masukkan password Anda saat ini.',
             'password.required'         => 'Password baru wajib diisi.',
-            'password.min'              => 'Password baru minimal 8 karakter.',
             'password.confirmed'        => 'Konfirmasi password tidak cocok.',
+            'password.min'              => 'Password baru minimal 8 karakter.',
         ]);
 
         if (!Hash::check($this->current_password, $user->password)) {
+            RateLimiter::hit($key, 120);
             $this->addError('current_password', 'Password saat ini salah.');
             return;
         }
@@ -202,7 +257,11 @@ class CustomerSettings extends Component
             return;
         }
 
-        $user->update(['password' => Hash::make($this->password)]);
+        RateLimiter::clear($key);
+
+        DB::transaction(function () use ($user) {
+            $user->forceFill(['password' => Hash::make($this->password)])->save();
+        });
         Auth::setUser($user);
 
         $this->reset(['current_password', 'password', 'password_confirmation']);

@@ -6,6 +6,8 @@ use Livewire\Component;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use App\Support\ShopSettings as Store;
+use App\Models\DecisionOverride;
+use Illuminate\Support\Facades\DB;
 
 #[Layout('components.layouts.admin')]
 #[Title('Pengaturan Toko')]
@@ -22,6 +24,7 @@ class ShopSettings extends Component
     public string $invoice_footer = '';
     public string $payment_instructions = '';
 
+    public string $changeReason = '';
     public array $original = [];
     public bool $ready = false;
 
@@ -93,7 +96,27 @@ class ShopSettings extends Component
 
         foreach ($data as $k => $v) $data[$k] = trim((string) $v);
 
-        Store::put($data);
+        $oldAccount = trim((string) (Store::all()['bank_account'] ?? ''));
+        $accountChanged = $data['bank_account'] !== $oldAccount;
+        $reason = trim($this->changeReason);
+
+        if ($accountChanged && $reason === '') {
+            $this->addError('changeReason', 'Nomor rekening tujuan pembayaran berubah. Isi alasan agar tercatat.');
+            return;
+        }
+
+        DB::transaction(function () use ($data, $accountChanged, $reason, $oldAccount) {
+            Store::put($data);
+
+            if ($accountChanged) {
+                DecisionOverride::record('settings', 'ShopSetting', 0, 'PAYMENT_DESTINATION_CHANGED',
+                    'Nomor rekening tujuan pembayaran diubah.', $reason,
+                    ['channel' => 'bank', 'old' => $oldAccount, 'new' => $data['bank_account']]);
+            }
+        });
+
+        $this->changeReason = '';
+        $this->resetErrorBag('changeReason');
 
         foreach ($data as $k => $v) $this->{$k} = $v;
         $this->original = $this->snapshot();

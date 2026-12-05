@@ -7,9 +7,10 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use App\Models\Material;
 use App\Models\Category;
-use App\Models\Order;
 use App\Models\PurchaseRequest;
 use App\Models\PurchaseReceipt;
+use App\Models\SystemParameter;
+use App\Support\Decimal as D;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Carbon\Carbon;
@@ -24,15 +25,20 @@ class InventoryDashboard extends Component
     public string $statusFilter = 'all';
     public string $sort = 'urgency';
     public bool $showAll = false;
+    public bool $canSeeMoney = false;
 
     private array $tables = [];
 
     public function mount(): void
     {
         $role = (string) (auth()->user()->role ?? '');
-        if (!in_array($role, ['owner', 'super_admin'], true)) {
-            abort(403, 'Dashboard Inventory hanya dapat diakses owner.');
+        if (!in_array($role, ['owner', 'super_admin', 'admin', 'produksi', 'production', 'gudang'], true)) {
+            abort(403, 'Dashboard Inventory hanya untuk staf internal.');
         }
+
+        // Peran gudang/produksi melihat stok TANPA nilai rupiah
+        $this->canSeeMoney = in_array($role, ['owner', 'super_admin', 'admin'], true);
+
         $r = (int) request('range', 30);
         if (in_array($r, [30, 60, 90], true)) $this->range = $r;
     }
@@ -49,15 +55,6 @@ class InventoryDashboard extends Component
         }
         if (!empty($this->tables)) return in_array($t, $this->tables, true);
         return Schema::hasTable($t);
-    }
-
-    private function priceOf($m): float
-    {
-        foreach (['price_per_m2', 'price', 'unit_price'] as $k) {
-            $v = (float) ($m->{$k} ?? 0);
-            if ($v > 0) return $v;
-        }
-        return 0.0;
     }
 
     public function setRange(int $days): void
@@ -77,14 +74,95 @@ class InventoryDashboard extends Component
         $this->showAll = false;
     }
 
+    /** Tanda mutasi terhadap stok FISIK. reserve/release = 0. */
+    private function movementSign(string $type, string $sub): int
+    {
+        return match (strtolower($type)) {
+            'in' => 1,
+            'out' => -1,
+            'adjustment' => in_array($sub, ['decrease', 'write_off'], true) ? -1 : 1,
+            default => 0,
+        };
+    }
+
+    /** Pesan tindakan dari bucket — BACA-SAJA, tidak menerbitkan PR. */
+    private function actionFromBuckets(array $buckets, bool $hasPending, $approvedPrs, int $lead): ?string
+    {
+        $today = now()->toDateString();
+
+        foreach ($approvedPrs as $pr) {
+            $eta = $pr->estimated_arrival_date?->toDateString()
+                ?? ($pr->approved_at ? $pr->approved_at->copy()->addDays($lead)->toDateString() : null);
+            if ($eta && $eta < $today) return 'LEWAT JATUH TEMPO';
+        }
+
+        foreach ($buckets as $b) {
+            if (!D::isPos($b['planned'])) continue;
+            if ($b['release_by'] === null) continue;
+            if ($b['release_by'] < $today) return 'PERCEPAT';
+            if ($b['release_by'] === $today) return $hasPending ? 'TUNDA' : 'PESAN SEKARANG';
+            return $hasPending ? 'TUNDA' : null;
+        }
+
+        return null;
+    }
+
     public function render()
     {
         $since = now()->subDays($this->range - 1)->startOfDay();
         $sinceDate = $since->toDateString();
+        $today = now()->toDateString();
+
+        $usageDays = max(1, SystemParameter::int('usage_observation_days', 30));
+        $usageSince = now()->subDays($usageDays)->startOfDay();
+        $warnDays = SystemParameter::int('expiry_warning_days', 30);
 
         $categories = Category::orderBy('name')->get(['id', 'name'])->keyBy('id');
         $materials = Material::orderBy('name')->get();
 
+        // ===== AGREGAT MASSAL (bukan per bahan) =====
+        $blocked = []; $batchValue = [];
+        if ($this->hasTable('material_batches')) {
+            foreach (DB::table('material_batches')
+                ->selectRaw("material_id,
+                    COALESCE(SUM(CASE WHEN status='expired' OR (expiry_date IS NOT NULL AND expiry_date < ?) THEN remaining_quantity ELSE 0 END),0) as b,
+                    COALESCE(SUM(remaining_quantity * unit_cost),0) as v", [$today])
+                ->groupBy('material_id')->get() as $r) {
+                $blocked[(int) $r->material_id] = (float) $r->b;
+                $batchValue[(int) $r->material_id] = (float) $r->v;
+            }
+        }
+
+        $usage = [];
+        if ($this->hasTable('material_movements')) {
+            foreach (DB::table('material_movements')
+                ->where('movement_type', 'out')
+                ->whereIn('sub_type', Material::USAGE_SUBTYPES)
+                ->where('movement_date', '>=', $usageSince)
+                ->selectRaw('material_id, COALESCE(SUM(quantity),0) as q')
+                ->groupBy('material_id')->get() as $r) {
+                $usage[(int) $r->material_id] = (float) $r->q;
+            }
+        }
+
+        $shortage = [];
+        if ($this->hasTable('batch_material_requirements')) {
+            foreach (DB::table('batch_material_requirements')
+                ->selectRaw('material_id, COALESCE(SUM(shortage_quantity),0) as s')
+                ->groupBy('material_id')->get() as $r) {
+                $shortage[(int) $r->material_id] = (float) $r->s;
+            }
+        }
+
+        $scheduled = [];
+        foreach (DB::table('purchase_requests')
+            ->whereIn('status', ['approved', 'partially_received'])
+            ->selectRaw('material_id, COALESCE(SUM(GREATEST(0, COALESCE(approved_quantity, requested_quantity) - COALESCE(received_quantity,0))),0) as s')
+            ->groupBy('material_id')->get() as $r) {
+            $scheduled[(int) $r->material_id] = (float) $r->s;
+        }
+
+        // ===== Deret harian dengan klasifikasi benar =====
         $daily = [];
         for ($i = 0; $i < $this->range; $i++) {
             $d = $since->copy()->addDays($i)->toDateString();
@@ -95,23 +173,27 @@ class InventoryDashboard extends Component
         $lastOut = [];
 
         if ($this->hasTable('material_movements')) {
-            $rows = DB::table('material_movements')
+            foreach (DB::table('material_movements')
                 ->where('movement_date', '>=', $sinceDate)
-                ->get(['material_id', 'movement_type', 'quantity', 'total_cost', 'movement_date']);
+                ->get(['material_id', 'movement_type', 'sub_type', 'quantity', 'total_cost', 'movement_date']) as $r) {
 
-            foreach ($rows as $r) {
+                $sign = $this->movementSign((string) $r->movement_type, (string) ($r->sub_type ?? ''));
+                if ($sign === 0) continue;   // reserve/release tidak mengubah fisik
+
                 $day = substr((string) $r->movement_date, 0, 10);
-                $isOut = str_contains(strtolower((string) $r->movement_type), 'out');
                 $q = (float) $r->quantity;
                 $v = (float) $r->total_cost;
+                $key = $sign < 0 ? 'out' : 'in';
+
                 if (isset($daily[$day])) {
-                    $daily[$day][$isOut ? 'out' : 'in'] += $q;
-                    $daily[$day][$isOut ? 'out_val' : 'in_val'] += $v;
+                    $daily[$day][$key] += $q;
+                    $daily[$day][$key . '_val'] += $v;
                 }
-                if ($isOut) {
+
+                if ($sign < 0) {
                     $outQty += $q; $outVal += $v;
                     $mid = (int) $r->material_id;
-                    if (!isset($outByMaterial[$mid])) $outByMaterial[$mid] = ['qty' => 0.0, 'val' => 0.0];
+                    $outByMaterial[$mid] ??= ['qty' => 0.0, 'val' => 0.0];
                     $outByMaterial[$mid]['qty'] += $q;
                     $outByMaterial[$mid]['val'] += $v;
                 } else {
@@ -121,35 +203,31 @@ class InventoryDashboard extends Component
 
             $lastOut = DB::table('material_movements')
                 ->where('movement_type', 'out')
+                ->whereIn('sub_type', Material::USAGE_SUBTYPES)
                 ->selectRaw('material_id, MAX(movement_date) as last_out')
                 ->groupBy('material_id')
-                ->pluck('last_out', 'material_id')
-                ->all();
+                ->pluck('last_out', 'material_id')->all();
         }
 
-        $demand = [];
-        foreach (Order::with('items')->whereIn('status', ['paid', 'processing', 'qc'])->get() as $o) {
-            foreach ($o->items as $it) {
-                $mid = (int) $it->material_id;
-                if ($mid <= 0) continue;
-                $demand[$mid] = ($demand[$mid] ?? 0) + (float) ($it->area_m2 ?? 0);
-            }
-        }
-
+        // ===== PR =====
         $pendingPrs = PurchaseRequest::with('material')->where('status', 'pending')
             ->orderByRaw("CASE WHEN urgency='critical' THEN 0 WHEN urgency='warning' THEN 1 ELSE 2 END")
             ->latest()->get();
-        $approvedPrs = PurchaseRequest::with('material')->whereIn('status', ['approved', 'ordered'])->get();
+        $approvedPrs = PurchaseRequest::with('material')->whereIn('status', ['approved', 'partially_received'])->get();
+        $approvedByMaterial = $approvedPrs->groupBy('material_id');
+        $pendingByMaterial = $pendingPrs->keyBy('material_id');
 
+        // ===== Batch mendekati kedaluwarsa (BELUM lewat tanggal) =====
         $expiring = [];
         $expireValue = 0.0;
         if ($this->hasTable('material_batches')) {
-            $rows = DB::table('material_batches')
+            foreach (DB::table('material_batches')
                 ->where('status', 'active')
+                ->where('remaining_quantity', '>', 0)
                 ->whereNotNull('expiry_date')
-                ->whereDate('expiry_date', '<=', now()->addDays(30)->toDateString())
-                ->orderBy('expiry_date')->limit(12)->get();
-            foreach ($rows as $b) {
+                ->whereDate('expiry_date', '>=', $today)
+                ->whereDate('expiry_date', '<=', now()->addDays($warnDays)->toDateString())
+                ->orderBy('expiry_date')->limit(12)->get() as $b) {
                 $val = round((float) $b->remaining_quantity * (float) $b->unit_cost, 2);
                 $expireValue += $val;
                 $expiring[] = [
@@ -182,6 +260,7 @@ class InventoryDashboard extends Component
             }
         }
 
+        // ===== Baris bahan =====
         $rows = [];
         $byCategory = [];
         $totalValue = 0.0; $netValue = 0.0; $reservedValue = 0.0;
@@ -189,82 +268,108 @@ class InventoryDashboard extends Component
         $restockCost = 0.0;
 
         foreach ($materials as $m) {
+            $id = (int) $m->id;
             $active = (bool) ($m->is_active ?? true);
-            $stock = (float) $m->stock;
-            $reserved = (float) $m->stock_reserved;
-            $net = round($stock - $reserved, 4);
-            $min = (float) ($m->minimum_stock ?? 0);
-            $max = (float) ($m->maximum_stock ?? 0);
-            $price = $this->priceOf($m);
-            $value = round($stock * $price, 2);
+
+            $s = D::of($m->stock);
+            $b = $m->is_batch_tracked ? D::of($blocked[$id] ?? 0) : D::of(0);
+            $u = D::max(0, D::sub($s, $b));
+            $r = D::of($m->stock_reserved);
+            $n = D::sub($u, $r);
+
+            $avg = D::div($usage[$id] ?? 0, $usageDays);
+            $lead = (int) ($m->lead_time_days ?? 0);
+            $ss = D::of($m->safety_stock);
+            $min = D::of($m->minimum_stock);
+            $max = D::of($m->maximum_stock);
+            $rop = D::max(D::add(D::mul($avg, $lead), $ss), $min);
+
+            $modelStatus = D::cmp($n, $ss) <= 0 ? 'mendesak'
+                : (D::cmp($n, $rop) <= 0 ? 'peringatan'
+                : (D::isPos($max) && D::cmp($n, $max) > 0 ? 'berlebih' : 'aman'));
+
+            $status = match ($modelStatus) {
+                'mendesak' => D::cmp($n, 0) <= 0 ? 'habis' : 'kritis',
+                'peringatan' => 'rendah',
+                'berlebih' => 'over',
+                default => 'aman',
+            };
+
+            $short = D::of($shortage[$id] ?? 0);
+            $sched = D::of($scheduled[$id] ?? 0);
+            $netShortage = D::max(0, D::sub(D::sub($short, $n), $sched));
+            $base = D::isPos($netShortage) ? $netShortage : D::max(0, D::sub($rop, $n));
+            $suggest = D::isPos($base) ? $m->applyLotSizing($base) : D::of(0);
+            if (strtolower((string) $m->unit) === 'pcs') $suggest = D::ceilToInt($suggest);
+
+            $buy = (float) ($m->purchase_price ?? 0);
+            $value = $m->is_batch_tracked ? ($batchValue[$id] ?? 0.0) : round((float) $m->stock * $buy, 2);
+            $suggestCost = round((float) $suggest * $buy, 2);
+
             $catName = (string) ($categories[$m->category_id]->name ?? 'Tanpa divisi');
+            $nFloat = (float) $n; $ropFloat = (float) $rop;
 
             if ($active) {
                 $sku++;
                 $totalValue += $value;
-                $netValue += round($net * $price, 2);
-                $reservedValue += round($reserved * $price, 2);
-                if ($price <= 0 && $stock > 0) $noPrice++;
-                if ($min <= 0) $noRop++;
-                if (!isset($byCategory[$catName])) $byCategory[$catName] = 0.0;
-                $byCategory[$catName] += $value;
+                $netValue += round(max(0, $nFloat) * $buy, 2);
+                $reservedValue += round((float) $r * $buy, 2);
+                if ($buy <= 0 && (float) $m->stock > 0) $noPrice++;
+                if (D::cmp($min, 0) <= 0) $noRop++;
+                $byCategory[$catName] = ($byCategory[$catName] ?? 0.0) + $value;
+
+                if ($status === 'habis') $empty++;
+                if ($status === 'rendah') $low++;
+                if ($status === 'over') $over++;
+                if (in_array($status, ['habis', 'kritis'], true)) { $critical++; $restockCost += $suggestCost; }
             }
 
-            if ($net <= 0) { $status = 'habis'; if ($active) $empty++; }
-            elseif ($min > 0 && $net <= $min) { $status = 'kritis'; }
-            elseif ($min > 0 && $net <= $min * 1.5) { $status = 'rendah'; if ($active) $low++; }
-            elseif ($max > 0 && $net > $max) { $status = 'over'; if ($active) $over++; }
-            else { $status = 'aman'; }
-            if ($active && in_array($status, ['habis', 'kritis'], true)) $critical++;
-
-            $target = $max > 0 ? $max : max($min * 2, $min + 1);
-            $suggest = max(0, round($target - $net, 4));
-            if ($suggest <= 0 && $min > 0) $suggest = $min;
-            $suggestCost = round($suggest * $price, 2);
-            if ($active && in_array($status, ['habis', 'kritis'], true)) $restockCost += $suggestCost;
-
-            $coverage = $min > 0 ? max(0, min(100, (int) round(max(0, $net) / $min * 100))) : ($net > 0 ? 100 : 0);
-            $lo = $lastOut[$m->id] ?? null;
+            $lo = $lastOut[$id] ?? null;
             $idleDays = $lo ? (int) Carbon::parse($lo)->startOfDay()->diffInDays(now()->startOfDay()) : null;
 
             $rows[] = [
-                'id' => (int) $m->id,
+                'id' => $id,
                 'name' => (string) $m->name,
                 'category' => $catName,
                 'category_id' => $m->category_id,
                 'unit' => (string) ($m->unit ?? 'm²'),
                 'active' => $active,
-                'stock' => $stock,
-                'reserved' => $reserved,
-                'net' => $net,
-                'min' => $min,
-                'max' => $max,
-                'price' => $price,
-                'value' => $value,
+                'stock' => (float) $m->stock,
+                'blocked' => (float) $b,
+                'usable' => (float) $u,
+                'reserved' => (float) $r,
+                'net' => $nFloat,
+                'min' => (float) $min,
+                'max' => (float) $max,
+                'rop' => $ropFloat,
+                'price' => $buy,
+                'value' => round($value, 2),
                 'status' => $status,
-                'coverage' => $coverage,
-                'lead' => max(0, (int) ($m->lead_time_days ?? 3)),
-                'suggest' => $suggest,
+                'status_label' => $modelStatus,
+                'urgency' => (D::isPos($short) || D::isZero($n)) ? 'critical'
+                    : (in_array($modelStatus, ['mendesak', 'peringatan'], true) ? 'warning' : 'normal'),
+                'coverage' => $ropFloat > 0 ? max(0, min(100, (int) round(max(0, $nFloat) / $ropFloat * 100))) : ($nFloat > 0 ? 100 : 0),
+                'lead' => max(0, $lead),
+                'suggest' => (float) $suggest,
                 'suggest_cost' => $suggestCost,
-                'no_rop' => $min <= 0,
-                'no_price' => $price <= 0,
-                'demand' => round($demand[$m->id] ?? 0, 4),
-                'used_qty' => round($outByMaterial[$m->id]['qty'] ?? 0, 4),
-                'used_val' => round($outByMaterial[$m->id]['val'] ?? 0, 2),
+                'no_rop' => D::cmp($min, 0) <= 0,
+                'no_price' => $buy <= 0,
+                'demand' => (float) $short,
+                'used_qty' => round($outByMaterial[$id]['qty'] ?? 0, 4),
+                'used_val' => round($outByMaterial[$id]['val'] ?? 0, 2),
                 'idle_days' => $idleDays,
                 'batch' => (bool) ($m->is_batch_tracked ?? false),
             ];
         }
 
-        $pendingByMaterial = [];
+        // ===== PR pending & kedatangan =====
         $pendingValue = 0.0;
         $pendingList = [];
         foreach ($pendingPrs as $pr) {
             $m = $pr->material;
-            $price = $m ? $this->priceOf($m) : 0.0;
+            $price = $m ? (float) ($m->purchase_price ?? 0) : 0.0;
             $est = (float) $pr->estimated_cost > 0 ? (float) $pr->estimated_cost : round((float) $pr->requested_quantity * $price, 2);
             $pendingValue += $est;
-            $pendingByMaterial[(int) $pr->material_id] = $pr->pr_number;
             $pendingList[] = [
                 'id' => $pr->id,
                 'number' => (string) $pr->pr_number,
@@ -277,20 +382,50 @@ class InventoryDashboard extends Component
                 'age' => $pr->created_at ? (int) $pr->created_at->diffInDays(now()) : 0,
             ];
         }
+
         $incomingValue = 0.0;
         foreach ($approvedPrs as $pr) {
             $m = $pr->material;
-            $price = $m ? $this->priceOf($m) : 0.0;
-            $incomingValue += (float) $pr->estimated_cost > 0 ? (float) $pr->estimated_cost : round((float) $pr->requested_quantity * $price, 2);
+            $price = $m ? (float) ($m->purchase_price ?? 0) : 0.0;
+            $remain = max(0, (float) ($pr->approved_quantity ?? $pr->requested_quantity) - (float) $pr->received_quantity);
+            $incomingValue += round($remain * $price, 2);
         }
 
+        // ===== T-1 & T-2: maksimal 5 bahan paling mendesak, BACA-SAJA =====
+        $attention = array_values(array_filter($rows, fn($r) => $r['active'] && in_array($r['status'], ['habis', 'kritis', 'rendah'], true)));
+        usort($attention, fn($a, $b) => [$a['net'] <= 0 ? 0 : 1, $a['coverage']] <=> [$b['net'] <= 0 ? 0 : 1, $b['coverage']]);
+        $attention = array_slice($attention, 0, 5);
+
+        $tp = app(\App\Services\TimePhasedMrp::class);
+        $timephased = [];
+        foreach ($attention as $r) {
+            $m = $materials->firstWhere('id', $r['id']);
+            if (!$m) continue;
+            $plan = $tp->build($m);
+            $timephased[] = [
+                'material_id' => $r['id'],
+                'name' => $r['name'],
+                'unit' => $r['unit'],
+                'opening' => $plan['opening_usable'],
+                'horizon' => $plan['horizon_days'],
+                'buckets' => array_slice($plan['buckets'], 0, 7),
+                'action' => $this->actionFromBuckets(
+                    $plan['buckets'],
+                    isset($pendingByMaterial[$r['id']]),
+                    $approvedByMaterial[$r['id']] ?? collect(),
+                    (int) $m->lead_time_days
+                ),
+            ];
+        }
+
+        // ===== Restock, movers, idle, komposisi, deret =====
         $restock = [];
         foreach ($rows as $r) {
             if (!$r['active'] || !in_array($r['status'], ['habis', 'kritis'], true)) continue;
-            $r['pr_number'] = $pendingByMaterial[$r['id']] ?? null;
+            $r['pr_number'] = $pendingByMaterial[$r['id']]->pr_number ?? null;
             $restock[] = $r;
         }
-        usort($restock, fn($a, $b) => [$a['net'] <= 0 ? 0 : 1, $a['coverage'], -$b['suggest_cost']] <=> [$b['net'] <= 0 ? 0 : 1, $b['coverage'], -$a['suggest_cost']]);
+        usort($restock, fn($a, $b) => [$a['net'] <= 0 ? 0 : 1, $a['coverage']] <=> [$b['net'] <= 0 ? 0 : 1, $b['coverage']]);
 
         $movers = [];
         $moverSource = empty($outByMaterial) ? 'demand' : 'movement';
@@ -308,9 +443,8 @@ class InventoryDashboard extends Component
         $idleValue = 0.0;
         foreach ($rows as $r) {
             if (!$r['active'] || $r['stock'] <= 0) continue;
-            $isIdle = $r['idle_days'] === null ? empty($outByMaterial) : $r['idle_days'] >= $this->range;
-            if (!$isIdle) continue;
-            if ($r['demand'] > 0) continue;
+            $isIdle = $r['idle_days'] === null ? true : $r['idle_days'] >= $this->range;
+            if (!$isIdle || $r['demand'] > 0) continue;
             $idleValue += $r['value'];
             $idle[] = $r;
         }
@@ -331,8 +465,7 @@ class InventoryDashboard extends Component
                 'bar' => $catMax > 0 ? max(3, (int) round($val / $catMax * 100)) : 3,
                 'hue' => $hues[$ci % count($hues)],
             ];
-            $ci++;
-            if ($ci >= 8) break;
+            if (++$ci >= 8) break;
         }
 
         $peak = 0.0;
@@ -372,25 +505,46 @@ class InventoryDashboard extends Component
 
         $insights = [];
         if ($critical > 0) {
-            $insights[] = ['tone' => 'danger', 'title' => $critical . ' bahan perlu restock sekarang', 'body' => ($empty > 0 ? $empty . ' di antaranya habis total. ' : '') . 'Estimasi biaya pemulihan Rp ' . number_format($restockCost, 0, ',', '.') . '.', 'action' => 'restock'];
+            $insights[] = ['tone' => 'danger', 'title' => $critical . ' bahan perlu restock sekarang', 'body' => ($empty > 0 ? $empty . ' di antaranya habis total. ' : '') . ($this->canSeeMoney ? 'Estimasi biaya pemulihan Rp ' . number_format($restockCost, 0, ',', '.') . '.' : 'Lihat saran kuantitas pada panel restock.'), 'action' => 'restock'];
         }
-        if ($idleTotal > 0 && $idleValue > 0) {
-            $insights[] = ['tone' => 'warning', 'title' => 'Rp ' . number_format($idleValue, 0, ',', '.') . ' modal mengendap', 'body' => $idleTotal . ' bahan tidak terpakai ' . $this->range . ' hari dan tidak ada permintaan produksi aktif.', 'action' => 'idle'];
+        if ($idleTotal > 0) {
+            $insights[] = ['tone' => 'warning', 'title' => $idleTotal . ' bahan mengendap', 'body' => 'Tidak terpakai ' . $this->range . ' hari dan tidak ada kebutuhan produksi aktif.', 'action' => 'idle'];
         }
-        if ($expireValue > 0) {
-            $insights[] = ['tone' => 'warning', 'title' => count($expiring) . ' batch mendekati kadaluarsa', 'body' => 'Nilai berisiko Rp ' . number_format($expireValue, 0, ',', '.') . ' dalam 30 hari. Prioritaskan pemakaian FIFO.', 'action' => 'batch'];
+        if (count($expiring) > 0) {
+            $insights[] = ['tone' => 'warning', 'title' => count($expiring) . ' batch mendekati kedaluwarsa', 'body' => 'Dalam ' . $warnDays . ' hari ke depan. Prioritaskan pemakaian FIFO.', 'action' => 'batch'];
         }
-        if ($noPrice > 0) {
-            $insights[] = ['tone' => 'info', 'title' => $noPrice . ' bahan belum punya harga master', 'body' => 'Valuasi persediaan belum lengkap. Lengkapi harga agar nilai stok akurat.', 'action' => 'price'];
+        if ($noPrice > 0 && $this->canSeeMoney) {
+            $insights[] = ['tone' => 'info', 'title' => $noPrice . ' bahan belum punya harga beli', 'body' => 'Valuasi persediaan belum lengkap.', 'action' => 'price'];
         }
         if ($noRop > 0) {
             $insights[] = ['tone' => 'info', 'title' => $noRop . ' bahan belum diatur batas minimum', 'body' => 'MRP tidak bisa memberi peringatan restock untuk bahan tersebut.', 'action' => 'norop'];
         }
         if (empty($insights)) {
-            $insights[] = ['tone' => 'ok', 'title' => 'Gudang dalam kondisi sehat', 'body' => 'Semua bahan di atas batas minimum, tidak ada batch mendekati kadaluarsa, dan valuasi lengkap.', 'action' => null];
+            $insights[] = ['tone' => 'ok', 'title' => 'Gudang dalam kondisi sehat', 'body' => 'Semua bahan di atas ambang, tidak ada batch mendekati kedaluwarsa.', 'action' => null];
         }
 
-        $verdict = $empty > 0 ? 'kritis' : (($critical > 0 || $expireValue > 0 || $noRop > 0 || $noPrice > 0) ? 'perhatian' : 'sehat');
+        $verdict = $empty > 0 ? 'kritis' : (($critical > 0 || count($expiring) > 0 || $noRop > 0) ? 'perhatian' : 'sehat');
+
+        // ===== S1: peran gudang TIDAK menerima angka rupiah =====
+        if (!$this->canSeeMoney) {
+            foreach ($rows as &$r) { $r['price'] = 0.0; $r['value'] = 0.0; $r['suggest_cost'] = 0.0; $r['used_val'] = 0.0; }
+            unset($r);
+            foreach ($catalog as &$r) { $r['price'] = 0.0; $r['value'] = 0.0; $r['suggest_cost'] = 0.0; $r['used_val'] = 0.0; }
+            unset($r);
+            foreach ($restock as &$r) { $r['price'] = 0.0; $r['value'] = 0.0; $r['suggest_cost'] = 0.0; }
+            unset($r);
+            foreach ($movers as &$mv) { $mv['value'] = 0.0; }
+            unset($mv);
+            foreach ($expiring as &$e) { $e['value'] = 0.0; }
+            unset($e);
+            foreach ($pendingList as &$p) { $p['estimate'] = 0.0; }
+            unset($p);
+            $composition = [];
+            $topSuppliers = [];
+            $totalValue = $netValue = $reservedValue = $restockCost = 0.0;
+            $pendingValue = $incomingValue = $monthValue = $expireValue = $idleValue = 0.0;
+            $inVal = $outVal = 0.0;
+        }
 
         return view('livewire.admin.inventory-dashboard', [
             'stats' => [
@@ -434,6 +588,8 @@ class InventoryDashboard extends Component
             'suppliers' => $topSuppliers,
             'catalog' => $catalog,
             'catalog_total' => $catalogTotal,
+            'timephased' => $timephased,
+            'canSeeMoney' => $this->canSeeMoney,
             'categories' => $categories->map(fn($c) => ['id' => $c->id, 'name' => (string) $c->name])->values()->all(),
             'has_filter' => $term !== '' || $this->categoryFilter !== 'all' || $this->statusFilter !== 'all',
         ]);

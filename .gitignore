@@ -32,3 +32,6 @@ check-*.php
 test-*.php
 debug-*.php
 _trash_*/
+
+# Arsip sesi kerja (tidak di-commit)
+tools/arsip-sesi/

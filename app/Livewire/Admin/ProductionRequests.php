@@ -9,7 +9,10 @@ use Livewire\Attributes\Title;
 use App\Models\Material;
 use App\Models\Order;
 use App\Models\PurchaseRequest;
+use App\Models\DecisionOverride;
+use App\Support\Decimal as D;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 #[Layout('components.layouts.admin')]
 #[Title('Ajukan Purchase Request')]
@@ -28,6 +31,10 @@ class ProductionRequests extends Component
     public string $reason = 'Kebutuhan produksi';
     public string $notes = '';
 
+    /** UC-13: PR dobel = peringatan + alasan, tetap boleh. */
+    public string $duplicateReason = '';
+    public ?int $duplicateFor = null;
+
     public string $statusFilter = 'all';
     public array $orderContext = [];
 
@@ -40,38 +47,49 @@ class ProductionRequests extends Component
 
         $this->neededBy = now()->addDays(3)->toDateString();
 
-        if ($oid = (int) request('order', 0)) {
-            $this->loadOrderContext($oid);
-        }
-        if ($mid = (int) request('material', 0)) {
-            $this->selectMaterial($mid);
-        }
+        if ($oid = (int) request('order', 0)) $this->loadOrderContext($oid);
+        if ($mid = (int) request('material', 0)) $this->selectMaterial($mid);
     }
 
+    /** N = U - R, bukan S - R. */
     private function net(Material $m): float
     {
-        return round((float) $m->stock - (float) $m->stock_reserved, 4);
+        return (float) $m->n;
     }
 
+    private function priceOf(Material $m): float
+    {
+        return (float) ($m->purchase_price ?: $m->price_per_m2 ?: 0);
+    }
+
+    /** Saran mengikuti ROP*, kekurangan agregat, MOQ, dan kelipatan. */
     private function suggest(Material $m): float
     {
-        $net = $this->net($m);
-        $min = (float) ($m->minimum_stock ?? 0);
-        $max = (float) ($m->maximum_stock ?? 0);
+        $n = $m->n;
+        $rop = $m->calculateRop();
+        $scheduled = app(\App\Services\MrpEngine::class)->scheduledArrival($m->id);
+        $netShortage = D::max(0, D::sub(D::sub($m->aggregate_shortage, $n), $scheduled));
 
-        $target = $max > 0 ? $max : max($min * 2, $min + 1);
-        $qty = max(0, $target - $net);
-        if ($qty <= 0) $qty = max($min, 1);
+        $base = D::isPos($netShortage) ? $netShortage : D::max(0, D::sub($rop, $n));
+        if (!D::isPos($base)) $base = D::max($m->minimum_stock, 1);
 
-        return round($qty, 4);
+        $sized = $m->applyLotSizing($base);
+        if (strtolower((string) $m->unit) === 'pcs') $sized = D::ceilToInt($sized);
+
+        return (float) $sized;
     }
 
+    /** Urgensi = sumbu terpisah dari status bahan. */
     private function urgencyFor(Material $m): string
     {
-        $net = $this->net($m);
-        if ($net <= 0) return 'critical';
-        if ($net <= (float) ($m->minimum_stock ?? 0)) return 'warning';
-        return 'normal';
+        return $m->procurement_urgency;
+    }
+
+    private function duplicateCount(int $materialId): int
+    {
+        return PurchaseRequest::where('material_id', $materialId)
+            ->whereIn('status', ['pending', 'approved', 'partially_received'])
+            ->count();
     }
 
     private function pendingMap()
@@ -81,28 +99,38 @@ class ProductionRequests extends Component
             ->keyBy('material_id');
     }
 
-    private function hasPending(int $materialId): bool
+    private function recordHistory(PurchaseRequest $pr, string $action, ?string $from, ?string $reason = null, array $context = []): void
     {
-        return PurchaseRequest::where('material_id', $materialId)->where('status', 'pending')->exists();
+        if (!Schema::hasTable('purchase_request_histories')) return;
+
+        DB::table('purchase_request_histories')->insert([
+            'purchase_request_id' => $pr->id,
+            'action' => $action,
+            'from_status' => $from,
+            'to_status' => $pr->status,
+            'actor_id' => auth()->id(),
+            'actor_role' => auth()->user()?->role ?? 'system',
+            'reason' => $reason,
+            'context_json' => empty($context) ? null : json_encode($context),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
     }
 
+    /** Kebutuhan pesanan dari ledakan BOM, bukan luas mentah. */
     private function loadOrderContext(int $orderId): void
     {
         $order = Order::with('items')->find($orderId);
         if (!$order) return;
 
-        $ids = $order->items->pluck('material_id')->filter()->unique()->values()->all();
-        if (empty($ids)) return;
-
-        $materials = Material::whereIn('id', $ids)->get()->keyBy('id');
-        $pending = $this->pendingMap();
+        $req = app(\App\Services\MrpEngine::class)->calculateOrderRequirements($order);
+        if ($req->isEmpty()) return;
 
         $need = [];
-        foreach ($order->items as $it) {
-            $mid = (int) $it->material_id;
-            if ($mid <= 0) continue;
-            $need[$mid] = ($need[$mid] ?? 0) + (float) ($it->area_m2 ?? 0);
-        }
+        foreach ($req as $r) $need[(int) $r['material_id']] = (float) $r['total_needed'];
+
+        $materials = Material::whereIn('id', array_keys($need))->get()->keyBy('id');
+        $pending = $this->pendingMap();
 
         $rows = [];
         $lowCount = 0;
@@ -113,8 +141,8 @@ class ProductionRequests extends Component
             if (!$m) continue;
 
             $net = $this->net($m);
-            $min = (float) ($m->minimum_stock ?? 0);
-            $low = $net <= $min || $qty > $net;
+            $rop = (float) $m->calculateRop();
+            $low = $net <= $rop || $qty > $net;
             if ($low) $lowCount++;
 
             $pr = $pending[$mid] ?? null;
@@ -126,7 +154,8 @@ class ProductionRequests extends Component
                 'unit' => (string) ($m->unit ?? 'm²'),
                 'need' => round($qty, 4),
                 'net' => $net,
-                'min' => $min,
+                'min' => (float) ($m->minimum_stock ?? 0),
+                'rop' => $rop,
                 'gap' => round(max(0, $qty - $net), 4),
                 'suggest' => $this->suggest($m),
                 'urgency' => $this->urgencyFor($m),
@@ -175,10 +204,13 @@ class ProductionRequests extends Component
         $m = Material::find($id);
         if (!$m) return;
 
-        if ($this->hasPending($m->id)) {
-            session()->flash('pr_warning', 'Bahan ' . $m->name . ' sudah punya PR pending. Batalkan dulu bila ingin mengubah jumlah.');
-            $this->dispatch('pr-scroll-to-status');
-            return;
+        $dup = $this->duplicateCount($m->id);
+        if ($dup > 0) {
+            $this->duplicateFor = (int) $m->id;
+            session()->flash('pr_warning', 'Bahan ' . $m->name . ' sudah punya ' . $dup . ' PR aktif. Pengajuan ganda tetap boleh dengan alasan.');
+        } else {
+            $this->duplicateFor = null;
+            $this->duplicateReason = '';
         }
 
         $this->materialId = $m->id;
@@ -191,14 +223,14 @@ class ProductionRequests extends Component
             'net' => $this->net($m),
             'min' => (float) ($m->minimum_stock ?? 0),
             'max' => (float) ($m->maximum_stock ?? 0),
-            'price' => (float) ($m->price_per_m2 ?? 0),
+            'price' => $this->priceOf($m),
             'lead' => (int) ($m->lead_time_days ?? 3),
         ];
 
         $this->quantity = (string) $this->suggest($m);
         $this->urgency = $this->urgencyFor($m);
         $this->neededBy = now()->addDays(max(1, (int) ($m->lead_time_days ?? 3)))->toDateString();
-        $this->reason = $this->net($m) <= 0 ? 'Stok habis setelah produksi' : 'ROP trigger';
+        $this->reason = D::isPos($m->aggregate_shortage) ? 'Kekurangan bahan batch produksi' : 'ROP trigger';
 
         if (!empty($this->orderContext['invoice'])) {
             $this->notes = 'Kebutuhan untuk pesanan ' . $this->orderContext['invoice'] . '.';
@@ -218,6 +250,8 @@ class ProductionRequests extends Component
         $this->quantity = '';
         $this->materialQuery = '';
         $this->materialMatches = [];
+        $this->duplicateFor = null;
+        $this->duplicateReason = '';
     }
 
     public function useSuggested(): void
@@ -227,21 +261,40 @@ class ProductionRequests extends Component
         $this->dispatch('pr-scroll-to-form');
     }
 
-    private function store(Material $m, float $qty, string $urgency, string $reason, ?string $neededBy, string $notes): PurchaseRequest
+    private function store(Material $m, float $qty, string $urgency, string $reason, ?string $neededBy, string $notes, ?string $dupReason = null): PurchaseRequest
     {
-        return PurchaseRequest::create([
-            'pr_number' => PurchaseRequest::generatePrNumber(),
-            'material_id' => $m->id,
-            'requested_quantity' => $qty,
-            'unit' => (string) ($m->unit ?? 'm²'),
-            'estimated_cost' => round($qty * (float) ($m->price_per_m2 ?? 0), 2),
-            'urgency' => $urgency,
-            'reason' => mb_substr($reason, 0, 255),
-            'status' => 'pending',
-            'requested_by' => auth()->id(),
-            'needed_by_date' => $neededBy ?: null,
-            'notes' => $notes !== '' ? $notes : null,
-        ]);
+        $dup = $this->duplicateCount($m->id);
+
+        $pr = DB::transaction(function () use ($m, $qty, $urgency, $reason, $neededBy, $notes, $dup, $dupReason) {
+            $pr = PurchaseRequest::create([
+                'pr_number' => PurchaseRequest::generatePrNumber(),
+                'material_id' => $m->id,
+                'requested_quantity' => $qty,
+                'unit' => (string) ($m->unit ?? 'm²'),
+                'estimated_cost' => round($qty * $this->priceOf($m), 2),
+                'urgency' => $urgency,
+                'reason' => mb_substr($reason, 0, 255),
+                'status' => 'pending',
+                'requested_by' => auth()->id(),
+                'needed_by_date' => $neededBy ?: null,
+                'has_override' => $dup > 0,
+                'notes' => $notes !== '' ? $notes : null,
+            ]);
+
+            $this->recordHistory($pr, 'create', null, $dupReason, ['duplicate_count' => $dup]);
+
+            if ($dup > 0 && trim((string) $dupReason) !== '') {
+                DecisionOverride::record(
+                    'purchase', 'PurchaseRequest', $pr->id, 'DUPLICATE_PR',
+                    'Pengajuan ganda untuk bahan yang sama.', $dupReason,
+                    ['duplicate_count' => $dup, 'material_id' => $m->id]
+                );
+            }
+
+            return $pr;
+        });
+
+        return $pr;
     }
 
     private function refreshContext(): void
@@ -260,6 +313,7 @@ class ProductionRequests extends Component
             'neededBy' => 'nullable|date',
             'reason' => 'nullable|string|max:255',
             'notes' => 'nullable|string|max:500',
+            'duplicateReason' => 'nullable|string|max:255',
         ], [
             'materialId.required' => 'Pilih bahan baku yang ingin diajukan.',
             'quantity.required' => 'Jumlah yang diminta wajib diisi.',
@@ -268,17 +322,29 @@ class ProductionRequests extends Component
         ]);
 
         $m = Material::find($this->materialId);
-        if (!$m) {
-            $this->addError('materialId', 'Bahan tidak ditemukan.');
+        if (!$m) { $this->addError('materialId', 'Bahan tidak ditemukan.'); return; }
+
+        $dup = $this->duplicateCount($m->id);
+        if ($dup > 0 && trim($this->duplicateReason) === '') {
+            $this->duplicateFor = (int) $m->id;
+            session()->flash('pr_warning', 'Bahan ini sudah punya ' . $dup . ' PR aktif. Isi alasan pengajuan ganda untuk melanjutkan.');
             return;
         }
 
-        if ($this->hasPending($m->id)) {
-            $this->addError('materialId', 'Bahan ini sudah punya PR berstatus pending. Tunggu keputusan owner.');
+        try {
+            $pr = $this->store(
+                $m,
+                round((float) $this->quantity, 4),
+                $this->urgency,
+                (string) $this->reason,
+                $this->neededBy,
+                trim($this->notes),
+                $dup > 0 ? trim($this->duplicateReason) : null
+            );
+        } catch (\Throwable $e) {
+            session()->flash('pr_error', 'Gagal mengajukan PR: ' . $e->getMessage());
             return;
         }
-
-        $pr = $this->store($m, round((float) $this->quantity, 4), $this->urgency, (string) $this->reason, $this->neededBy, trim($this->notes));
 
         $this->clearMaterial();
         $this->notes = '';
@@ -296,69 +362,100 @@ class ProductionRequests extends Component
         $m = Material::find($materialId);
         if (!$m) return;
 
-        if ($this->hasPending($m->id)) {
-            session()->flash('pr_warning', 'Bahan ' . $m->name . ' sudah punya PR pending.');
+        if ($this->duplicateCount($m->id) > 0) {
+            session()->flash('pr_warning', 'Bahan ' . $m->name . ' sudah punya PR aktif. Gunakan formulir untuk mengajukan ganda dengan alasan.');
             return;
         }
 
-        $pr = $this->store(
-            $m,
-            $this->suggest($m),
-            $this->urgencyFor($m),
-            $this->net($m) <= 0 ? 'Stok habis setelah produksi' : 'ROP trigger',
-            now()->addDays(max(1, (int) ($m->lead_time_days ?? 3)))->toDateString(),
-            'Diajukan otomatis dari panel alert produksi.'
-        );
+        try {
+            $pr = $this->store(
+                $m,
+                $this->suggest($m),
+                $this->urgencyFor($m),
+                D::isPos($m->aggregate_shortage) ? 'Kekurangan bahan batch produksi' : 'ROP trigger',
+                now()->addDays(max(1, (int) ($m->lead_time_days ?? 3)))->toDateString(),
+                'Diajukan dari panel alert produksi.'
+            );
+        } catch (\Throwable $e) {
+            session()->flash('pr_error', 'Gagal mengajukan: ' . $e->getMessage());
+            return;
+        }
 
         $this->refreshContext();
         session()->flash('pr_success', 'PR ' . $pr->pr_number . ' untuk ' . $m->name . ' diajukan.');
         $this->resetPage();
     }
 
+    /** S4: pengajuan massal = per bahan. Satu gagal tidak membatalkan yang lain. */
     public function requestAllCritical(): void
     {
         $created = 0;
         $skipped = 0;
+        $failed = [];
 
-        DB::transaction(function () use (&$created, &$skipped) {
-            foreach (Material::where('is_active', true)->get() as $m) {
-                if ($this->net($m) > (float) ($m->minimum_stock ?? 0)) continue;
-                if ($this->hasPending($m->id)) { $skipped++; continue; }
+        foreach (Material::where('is_active', true)->orderBy('id')->get() as $m) {
+            if (!in_array($m->stock_status, ['mendesak', 'peringatan'], true)) continue;
 
+            if ($this->duplicateCount($m->id) > 0) { $skipped++; continue; }
+
+            try {
                 $this->store(
                     $m,
                     $this->suggest($m),
                     $this->urgencyFor($m),
-                    $this->net($m) <= 0 ? 'Stok habis setelah produksi' : 'ROP trigger',
+                    D::isPos($m->aggregate_shortage) ? 'Kekurangan bahan batch produksi' : 'ROP trigger',
                     now()->addDays(max(1, (int) ($m->lead_time_days ?? 3)))->toDateString(),
                     'Pengajuan massal dari panel alert produksi.'
                 );
                 $created++;
+            } catch (\Throwable $e) {
+                $failed[] = $m->name . ': ' . $e->getMessage();
             }
-        });
+        }
 
         $this->refreshContext();
 
-        session()->flash(
-            $created > 0 ? 'pr_success' : 'pr_warning',
-            $created > 0
-                ? $created . ' PR diajukan ke owner.' . ($skipped > 0 ? ' ' . $skipped . ' bahan dilewati (sudah pending).' : '')
-                : 'Semua bahan kritis sudah diajukan. Tidak ada pengajuan baru.'
-        );
+        $msg = $created > 0
+            ? $created . ' PR diajukan ke owner.'
+            : 'Tidak ada pengajuan baru.';
+        if ($skipped > 0) $msg .= ' ' . $skipped . ' bahan dilewati (sudah punya PR aktif).';
+        if (!empty($failed)) $msg .= ' Gagal: ' . implode('; ', $failed);
+
+        session()->flash($created > 0 ? 'pr_success' : 'pr_warning', $msg);
         $this->resetPage();
     }
 
-    public function cancelRequest($id): void
+    /** Pembatalan wajib alasan (PR-05) dan tercatat. */
+    public function cancelRequest($id, ?string $reason = null): void
     {
         $pr = PurchaseRequest::where('status', 'pending')->where('requested_by', auth()->id())->find($id);
         if (!$pr) {
             session()->flash('pr_warning', 'PR tidak dapat dibatalkan (sudah diproses atau bukan pengajuan Anda).');
             return;
         }
-        $pr->update(['status' => 'cancelled']);
+
+        $reason = trim((string) $reason);
+        if ($reason === '') {
+            session()->flash('pr_error', 'Alasan pembatalan wajib diisi.');
+            return;
+        }
+
+        try {
+            DB::transaction(function () use ($pr, $reason) {
+                $from = $pr->status;
+                $pr->forceFill([
+                    'status' => 'cancelled',
+                    'cancellation_reason' => $reason,
+                ])->save();
+                $this->recordHistory($pr, 'cancel', $from, $reason);
+            });
+        } catch (\Throwable $e) {
+            session()->flash('pr_error', 'Gagal membatalkan: ' . $e->getMessage());
+            return;
+        }
 
         $this->refreshContext();
-        session()->flash('pr_success', 'PR ' . $pr->pr_number . ' dibatalkan. Bahan bisa diajukan ulang.');
+        session()->flash('pr_success', 'PR ' . $pr->pr_number . ' dibatalkan. Alasan tercatat.');
     }
 
     public function setStatusFilter(string $v): void
@@ -378,8 +475,8 @@ class ProductionRequests extends Component
 
         foreach (Material::where('is_active', true)->orderBy('name')->get() as $m) {
             $net = $this->net($m);
-            $min = (float) ($m->minimum_stock ?? 0);
-            if ($net > $min) continue;
+            $rop = (float) $m->calculateRop();
+            if ($net > $rop) continue;
 
             $pr = $pending[$m->id] ?? null;
             if ($pr) { $pendingAlerts++; } else { $actionable++; }
@@ -389,19 +486,21 @@ class ProductionRequests extends Component
                 'name' => (string) $m->name,
                 'unit' => (string) ($m->unit ?? 'm²'),
                 'net' => $net,
-                'min' => $min,
+                'min' => (float) ($m->minimum_stock ?? 0),
+                'rop' => $rop,
+                'status' => $m->stock_status,
                 'stock' => (float) $m->stock,
                 'reserved' => (float) $m->stock_reserved,
                 'suggest' => $this->suggest($m),
                 'urgency' => $this->urgencyFor($m),
-                'price' => (float) ($m->price_per_m2 ?? 0),
+                'price' => $this->priceOf($m),
                 'lead' => (int) ($m->lead_time_days ?? 3),
                 'pending' => (bool) $pr,
                 'pr_id' => $pr?->id,
                 'pr_number' => $pr?->pr_number,
                 'pr_by_me' => $pr ? (int) $pr->requested_by === $myId : false,
                 'pr_since' => $pr?->created_at?->format('d M Y, H:i'),
-                'ratio' => $min > 0 ? max(0, min(100, (int) round(max(0, $net) / $min * 100))) : 0,
+                'ratio' => $rop > 0 ? max(0, min(100, (int) round(max(0, $net) / $rop * 100))) : 0,
             ];
         }
 
@@ -415,13 +514,14 @@ class ProductionRequests extends Component
         $agg = PurchaseRequest::selectRaw('COUNT(*) as total')
             ->selectRaw("SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END) as pending")
             ->selectRaw("SUM(CASE WHEN status='approved' THEN 1 ELSE 0 END) as approved")
+            ->selectRaw("SUM(CASE WHEN status='partially_received' THEN 1 ELSE 0 END) as partial")
             ->selectRaw("SUM(CASE WHEN status='received' THEN 1 ELSE 0 END) as received")
             ->selectRaw("SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END) as cancelled")
             ->selectRaw("SUM(CASE WHEN status='pending' THEN estimated_cost ELSE 0 END) as pending_value")
             ->first();
 
         $approvedRaw = PurchaseRequest::with(['material', 'approver', 'requester'])
-            ->whereIn('status', ['approved', 'ordered'])
+            ->whereIn('status', ['approved', 'partially_received'])
             ->orderByRaw('needed_by_date IS NULL, needed_by_date ASC')
             ->latest('approved_at')
             ->get();
@@ -432,11 +532,15 @@ class ProductionRequests extends Component
         foreach ($approvedRaw as $pr) {
             $m = $pr->material;
             $net = $m ? $this->net($m) : 0.0;
-            $qty = (float) $pr->requested_quantity;
-            $price = (float) ($m->price_per_m2 ?? 0);
+            $target = (float) ($pr->approved_quantity ?? $pr->requested_quantity);
+            $qty = max(0, round($target - (float) $pr->received_quantity, 4));
+            $price = $m ? $this->priceOf($m) : 0.0;
             $est = (float) $pr->estimated_cost > 0 ? (float) $pr->estimated_cost : round($qty * $price, 2);
             $incomingValue += $est;
             $lead = max(0, (int) ($m->lead_time_days ?? 3));
+            $eta = $pr->estimated_arrival_date
+                ? $pr->estimated_arrival_date->format('d M Y')
+                : ($pr->approved_at ? $pr->approved_at->copy()->addDays($lead)->format('d M Y') : null);
 
             $incoming[] = [
                 'id' => $pr->id,
@@ -449,12 +553,13 @@ class ProductionRequests extends Component
                 'min' => (float) ($m->minimum_stock ?? 0),
                 'after' => round($net + $qty, 4),
                 'urgency' => (string) $pr->urgency,
+                'status' => (string) $pr->status,
                 'approver' => $pr->approver?->name ?? 'Owner',
                 'approved' => $pr->approved_at?->format('d M Y, H:i'),
                 'needed' => $pr->needed_by_date?->format('d M Y'),
                 'overdue' => $pr->needed_by_date ? $pr->needed_by_date->isPast() : false,
                 'lead' => $lead,
-                'eta' => $pr->approved_at ? $pr->approved_at->copy()->addDays($lead)->format('d M Y') : null,
+                'eta' => $eta,
             ];
         }
 
@@ -464,7 +569,7 @@ class ProductionRequests extends Component
             'pending_alerts' => $pendingAlerts,
             'empty' => count(array_filter($alerts, fn($a) => $a['net'] <= 0)),
             'pending' => (int) ($agg->pending ?? 0),
-            'approved' => (int) ($agg->approved ?? 0),
+            'approved' => (int) ($agg->approved ?? 0) + (int) ($agg->partial ?? 0),
             'received' => (int) ($agg->received ?? 0),
             'cancelled' => (int) ($agg->cancelled ?? 0),
             'pending_value' => (float) ($agg->pending_value ?? 0),
@@ -473,8 +578,11 @@ class ProductionRequests extends Component
         ];
 
         $prs = PurchaseRequest::with(['material', 'requester', 'approver'])
-            ->when($this->statusFilter !== 'all', fn($q) => $q->where('status', $this->statusFilter))
-            ->orderByRaw("CASE WHEN status='pending' THEN 0 WHEN status='approved' THEN 1 ELSE 2 END")
+            ->when($this->statusFilter !== 'all', function ($q) {
+                if ($this->statusFilter === 'approved') $q->whereIn('status', ['approved', 'partially_received']);
+                else $q->where('status', $this->statusFilter);
+            })
+            ->orderByRaw("CASE WHEN status='pending' THEN 0 WHEN status IN ('approved','partially_received') THEN 1 ELSE 2 END")
             ->orderByRaw("CASE WHEN urgency='critical' THEN 0 WHEN urgency='warning' THEN 1 ELSE 2 END")
             ->latest()
             ->paginate(10);
@@ -491,6 +599,7 @@ class ProductionRequests extends Component
             'estimate' => $estimate,
             'myId' => $myId,
             'incoming' => $incoming,
+            'duplicateFor' => $this->duplicateFor,
         ]);
     }
 }

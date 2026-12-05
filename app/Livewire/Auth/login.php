@@ -69,11 +69,19 @@ class Login extends Component
         $user = Auth::user();
         $status = (string) ($user->status ?? 'active');
 
-        if ($status === 'suspended') {
-            Auth::logout();
-            $this->failure = 'Akun ini dinonaktifkan. Hubungi admin untuk mengaktifkannya kembali.';
-            $this->dispatch('auth-shake');
-            return;
+        if ($status !== 'active') {
+            // Dormansi: akun diaktifkan kembali saat berhasil masuk
+            if ($status === 'dormant') {
+                $user->forceFill(['status' => 'active'])->save();
+            } else {
+                Auth::logout();
+                session()->invalidate();
+                session()->regenerateToken();
+                $this->failure = 'Akun ini tidak dapat digunakan (' . $status . '). Hubungi admin.';
+                $this->password = '';
+                $this->dispatch('auth-shake');
+                return;
+            }
         }
 
         RateLimiter::clear($key);

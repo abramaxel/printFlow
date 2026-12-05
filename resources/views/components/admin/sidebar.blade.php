@@ -117,6 +117,14 @@
     if ($isOwner && Route::has('admin.customers')) $g[] = ['n' => 'admin.customers', 'label' => 'CRM Pelanggan', 'icon' => 'users', 'badge' => 0, 'tone' => 'info', 'active' => $on('admin.customers')];
     if ($g) $groups[] = ['title' => 'Owner & CRM', 'items' => $g];
 
+    $g = [];
+    if ($isOwner && Route::has('admin.reports.mrp')) $g[] = ['n' => 'admin.reports.mrp', 'label' => 'Laporan MRP', 'icon' => 'box', 'badge' => 0, 'tone' => 'info', 'active' => $on('admin.reports.mrp')];
+    if ($isOwner && Route::has('admin.reports.finance')) $g[] = ['n' => 'admin.reports.finance', 'label' => 'Laporan Keuangan', 'icon' => 'chart', 'badge' => 0, 'tone' => 'info', 'active' => $on('admin.reports.finance')];
+    if ($isOwner && Route::has('admin.reports.profit')) $g[] = ['n' => 'admin.reports.profit', 'label' => 'Margin & Diskon', 'icon' => 'tag', 'badge' => 0, 'tone' => 'info', 'active' => $on('admin.reports.profit')];
+    if ($isOwner && Route::has('admin.reports.stock-value')) $g[] = ['n' => 'admin.reports.stock-value', 'label' => 'Valuasi Stok', 'icon' => 'box', 'badge' => 0, 'tone' => 'info', 'active' => $on('admin.reports.stock-value')];
+    if ($isOwner && Route::has('admin.reports.production')) $g[] = ['n' => 'admin.reports.production', 'label' => 'Laporan Produksi', 'icon' => 'printer', 'badge' => 0, 'tone' => 'info', 'active' => $on('admin.reports.production')];
+    if ($g) $groups[] = ['title' => 'Laporan', 'items' => $g];
+
     $badgeTone = [
         'danger'  => 'bg-red-500 text-white ring-red-300/60',
         'warning' => 'bg-amber-400 text-brand-950 ring-amber-200/70',

@@ -30,6 +30,15 @@
         @media (prefers-reduced-motion:reduce){.pc-rise,.pc-live{animation:none!important}}
     </style>
 
+    @if(session('pc_error'))
+        <div class="fixed top-24 right-4 sm:right-6 z-[80] max-w-sm" role="alert">
+            <div class="relative overflow-hidden rounded-2xl bg-red-600 px-5 py-4 shadow-2xl shadow-red-900/40 flex items-start gap-3">
+                <span class="shrink-0 w-9 h-9 rounded-xl bg-white/20 text-white flex items-center justify-center">{!! $kic('alert','w-5 h-5') !!}</span>
+                <p class="flex-1 text-base font-bold text-white">{{ session('pc_error') }}</p>
+            </div>
+        </div>
+    @endif
+
     @if(session('pc_success'))
         <div x-data="{show:true}" x-init="setTimeout(()=>show=false,5500)" x-show="show" x-cloak
              x-transition:leave="transition ease-in duration-300"
@@ -161,6 +170,24 @@
                                 <input type="text" wire:model="ewallet_holder" maxlength="120" placeholder="FC Murni Jaya"
                                        class="pc-field w-full px-4 py-3 text-base border border-ice-300 rounded-xl bg-ice-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25">
                             </div>
+                        </div>
+
+                        <div class="mt-5 rounded-xl bg-amber-50 border border-amber-200 p-4">
+                            <label class="block text-sm font-extrabold text-amber-900 mb-1.5">Alasan Perubahan Nomor E-Wallet</label>
+                            <input type="text" wire:model="changeReason" maxlength="300"
+                                   placeholder="Wajib diisi bila nomor e-wallet berubah. Contoh: rekening lama ditutup."
+                                   class="pc-field w-full px-4 py-3 text-base border border-amber-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/25 @error('changeReason') border-red-400 bg-red-50 @enderror">
+                            @error('changeReason') <p class="mt-1.5 text-sm font-semibold text-red-600">{{ $message }}</p> @enderror
+                            <p class="mt-1.5 text-[11px] text-amber-800">Nomor tujuan uang berubah = keputusan sensitif. Alasan dicatat pada jejak audit beserta nomor lama dan baru.</p>
+                        </div>
+
+                        <div class="mt-5 rounded-xl bg-amber-50 border border-amber-200 p-4">
+                            <label class="block text-sm font-extrabold text-amber-900 mb-1.5">Alasan Perubahan Nomor E-Wallet</label>
+                            <input type="text" wire:model="changeReason" maxlength="300"
+                                   placeholder="Wajib diisi bila nomor e-wallet berubah. Contoh: rekening lama ditutup."
+                                   class="pc-field w-full px-4 py-3 text-base border border-amber-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/25 @error('changeReason') border-red-400 bg-red-50 @enderror">
+                            @error('changeReason') <p class="mt-1.5 text-sm font-semibold text-red-600">{{ $message }}</p> @enderror
+                            <p class="mt-1.5 text-[11px] text-amber-800">Nomor tujuan uang berubah = keputusan sensitif. Alasan dicatat pada jejak audit beserta nomor lama dan baru.</p>
                         </div>
 
                         <button type="button" wire:click="save" class="mt-5 inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-brand-600 text-signal-300 text-base font-extrabold hover:bg-brand-700 shadow-md shadow-brand-900/25 transition-all disabled:opacity-60" wire:loading.attr="disabled" wire:target="save">

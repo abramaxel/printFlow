@@ -336,26 +336,52 @@
 
                                 <div class="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
                                     <div>
-                                        <label class="block text-sm font-extrabold text-brand-950 mb-1.5">File Desain</label>
-                                        <div class="relative rounded-xl border-2 border-dashed border-ice-300 bg-white p-4 text-center hover:border-brand-500 transition-colors cursor-pointer">
-                                            <input type="file" wire:model="items.{{ $index }}.design_files" multiple accept=".jpg,.jpeg,.png,.pdf,.zip"
-                                                   class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
-                                            <span class="inline-flex text-brand-500">{!! $oic('clip', 'w-5 h-5') !!}</span>
-                                            <p class="mt-1 text-sm text-gray-500"><b class="text-brand-700">Klik untuk upload</b> atau drag &amp; drop</p>
-                                            <p class="text-xs text-gray-400 mt-0.5">JPG, PNG, PDF, ZIP • maks 20MB/file</p>
-                                        </div>
-                                        <div wire:loading wire:target="items.{{ $index }}.design_files" class="mt-2 text-sm font-bold text-brand-700">Mengunggah...</div>
-                                        @error('items.' . $index . '.design_files.*') <p class="mt-1.5 text-sm font-semibold text-red-600">{{ $message }}</p> @enderror
+                                        <label class="block text-sm font-extrabold text-brand-950 mb-1.5">Desain</label>
 
-                                        @if(!empty($item['design_files']) && is_iterable($item['design_files']))
-                                            <div class="mt-2 space-y-1.5">
-                                                @foreach($item['design_files'] as $fi => $file)
-                                                    <div class="flex items-center justify-between gap-2 rounded-xl bg-white border border-ice-200 px-3 py-2">
-                                                        <span class="text-sm text-brand-900 truncate">{{ $this->cleanFileName($file) }}</span>
-                                                        <button type="button" wire:click="removeFile({{ $index }}, {{ $fi }})" class="shrink-0 text-red-600 hover:text-red-700">{!! $oic('x', 'w-4 h-4') !!}</button>
+                                        <div class="grid grid-cols-2 gap-2 mb-3">
+                                            <button type="button" wire:click="setDesignOption({{ $index }}, 'upload')"
+                                                class="px-3 py-2.5 rounded-xl border-2 text-sm font-extrabold transition-all {{ ($item['design_option'] ?? 'upload') === 'upload' ? 'border-brand-500 bg-brand-50 text-brand-800' : 'border-ice-300 bg-white text-gray-500 hover:border-brand-300' }}">
+                                                Punya desain
+                                            </button>
+                                            <button type="button" wire:click="setDesignOption({{ $index }}, 'service')"
+                                                class="px-3 py-2.5 rounded-xl border-2 text-sm font-extrabold transition-all {{ ($item['design_option'] ?? 'upload') === 'service' ? 'border-brand-500 bg-brand-50 text-brand-800' : 'border-ice-300 bg-white text-gray-500 hover:border-brand-300' }}">
+                                                Jasa desain kami
+                                            </button>
+                                        </div>
+
+                                        @if(($item['design_option'] ?? 'upload') === 'service')
+                                            <div class="rounded-xl border-2 border-brand-200 bg-brand-50 p-4">
+                                                <div class="flex items-start gap-3">
+                                                    <span class="shrink-0 text-brand-600 mt-0.5">{!! $oic('flask', 'w-5 h-5') !!}</span>
+                                                    <div class="min-w-0">
+                                                        <p class="text-sm font-extrabold text-brand-800">Jasa Desain oleh tim kami</p>
+                                                        <p class="text-xs text-brand-600 mt-0.5">Tidak perlu unggah file. Jelaskan kebutuhan pada Catatan Produksi.</p>
+                                                        <p class="mt-2 text-lg font-extrabold text-brand-950 tabular-nums">Rp {{ number_format($this->designFee(), 0, ',', '.') }}</p>
+                                                        <p class="text-[11px] text-brand-500">Biaya flat per item, sudah termasuk di subtotal.</p>
                                                     </div>
-                                                @endforeach
+                                                </div>
                                             </div>
+                                        @else
+                                            <div class="relative rounded-xl border-2 border-dashed border-ice-300 bg-white p-4 text-center hover:border-brand-500 transition-colors cursor-pointer">
+                                                <input type="file" wire:model="items.{{ $index }}.design_files" multiple accept=".jpg,.jpeg,.png,.pdf,.zip"
+                                                       class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                                                <span class="inline-flex text-brand-500">{!! $oic('clip', 'w-5 h-5') !!}</span>
+                                                <p class="mt-1 text-sm text-gray-500"><b class="text-brand-700">Klik untuk upload</b> atau drag &amp; drop</p>
+                                                <p class="text-xs text-gray-400 mt-0.5">JPG, PNG, PDF, ZIP • maks 20MB/file</p>
+                                            </div>
+                                            <div wire:loading wire:target="items.{{ $index }}.design_files" class="mt-2 text-sm font-bold text-brand-700">Mengunggah...</div>
+                                            @error('items.' . $index . '.design_files.*') <p class="mt-1.5 text-sm font-semibold text-red-600">{{ $message }}</p> @enderror
+
+                                            @if(!empty($item['design_files']) && is_iterable($item['design_files']))
+                                                <div class="mt-2 space-y-1.5">
+                                                    @foreach($item['design_files'] as $fi => $file)
+                                                        <div class="flex items-center justify-between gap-2 rounded-xl bg-white border border-ice-200 px-3 py-2">
+                                                            <span class="text-sm text-brand-900 truncate">{{ $this->cleanFileName($file) }}</span>
+                                                            <button type="button" wire:click="removeFile({{ $index }}, {{ $fi }})" class="shrink-0 text-red-600 hover:text-red-700">{!! $oic('x', 'w-4 h-4') !!}</button>
+                                                        </div>
+                                                    @endforeach
+                                                </div>
+                                            @endif
                                         @endif
                                     </div>
                                     <div>

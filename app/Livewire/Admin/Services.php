@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use App\Models\DecisionOverride;
 
 #[Layout('components.layouts.admin')]
 #[Title('Kelola Layanan')]
@@ -46,6 +47,8 @@ class Services extends Component
     public bool $dupBom = true;
 
     public ?int $detailId = null;
+    public string $deactivateReason = '';
+    public string $bulkReason = '';
     public string $simArea = '1';
     public string $simQty = '1';
 
@@ -201,6 +204,24 @@ class Services extends Component
             'ePrice.numeric' => 'Harga harus berupa angka.',
         ]);
 
+        $refs = OrderItem::where('service_id', $s->id)->count();
+        $hasBom = Schema::hasTable('service_boms')
+            && DB::table('service_boms')->where('service_id', $s->id)->exists();
+
+        if (($refs > 0 || $hasBom) && (int) $data['eCategory'] !== (int) $s->category_id) {
+            $this->addError('eCategory', 'Divisi terkunci: layanan sudah punya resep atau dipakai pesanan.');
+            return;
+        }
+
+        $refs = OrderItem::where('service_id', $s->id)->count();
+        $hasBom = Schema::hasTable('service_boms')
+            && DB::table('service_boms')->where('service_id', $s->id)->exists();
+
+        if (($refs > 0 || $hasBom) && (int) $data['eCategory'] !== (int) $s->category_id) {
+            $this->addError('eCategory', 'Divisi terkunci: layanan sudah punya resep atau dipakai pesanan.');
+            return;
+        }
+
         $fill = [
             'name' => trim($data['eName']),
             'category_id' => (int) $data['eCategory'],
@@ -216,13 +237,31 @@ class Services extends Component
         session()->flash('svc_success', 'Layanan "' . $s->name . '" diperbarui. Harga baru berlaku untuk pesanan berikutnya.');
     }
 
-    public function toggleActive($id): void
+    public function toggleActive($id, ?string $reason = null): void
     {
         if (!$this->has('is_active')) return;
         $s = Service::find($id);
         if (!$s) return;
 
-        $s->forceFill(['is_active' => !(bool) $s->is_active])->save();
+        $turningOff = (bool) $s->is_active;
+        $reason = trim((string) ($reason ?? $this->deactivateReason));
+
+        if ($turningOff && $reason === '') {
+            $this->deleteId = (int) $s->id;
+            session()->flash('svc_error', 'Isi alasan penonaktifan layanan.');
+            return;
+        }
+
+        DB::transaction(function () use ($s, $turningOff, $reason) {
+            $s->forceFill(['is_active' => !$turningOff])->save();
+            if ($turningOff) {
+                DecisionOverride::record('master', 'Service', $s->id, 'SERVICE_DEACTIVATED',
+                    'Layanan dinonaktifkan dari master.', $reason);
+            }
+        });
+
+        $this->deactivateReason = '';
+        $this->deleteId = null;
         session()->flash('svc_success', 'Layanan "' . $s->name . '" sekarang ' . ($s->is_active ? 'aktif' : 'nonaktif') . '. Riwayat pesanan tetap utuh.');
     }
 
@@ -236,50 +275,35 @@ class Services extends Component
 
     public function closeDelete(): void { $this->deleteId = null; }
 
-    public function confirmDelete(): void
+        public function confirmDelete(): void
     {
         $s = Service::find($this->deleteId);
         if (!$s) { $this->closeDelete(); return; }
 
-        $refs = OrderItem::where('service_id', $s->id)->count();
-        if ($refs > 0) {
-            session()->flash('svc_error', 'Layanan ini dipakai ' . $refs . ' baris pesanan dan tidak boleh dihapus. Gunakan nonaktifkan agar riwayat tetap sahih.');
-            $this->closeDelete();
+        $reason = trim($this->deactivateReason);
+        if ($reason === '') {
+            session()->flash('svc_error', 'Layanan tidak dapat dihapus. Isi alasan untuk MENONAKTIFKAN.');
             return;
         }
 
-        try {
-            DB::transaction(function () use ($s) {
-                if ($this->bomReady) {
-                    $bomIds = DB::table('service_boms')->where('service_id', $s->id)->pluck('id')->all();
-                    if (!empty($bomIds)) {
-                        DB::table('service_bom_items')->whereIn($this->fkCol, $bomIds)->delete();
-                        DB::table('service_boms')->where('service_id', $s->id)->delete();
-                    }
-                }
-                $s->delete();
-            });
-        } catch (\Throwable $e) {
-            session()->flash('svc_error', 'Gagal menghapus: ' . $e->getMessage());
-            return;
-        }
+        DB::transaction(function () use ($s, $reason) {
+            $s->forceFill(['is_active' => false])->save();
+            DecisionOverride::record('master', 'Service', $s->id, 'SERVICE_DEACTIVATED',
+                'Layanan dinonaktifkan dari master.', $reason);
+        });
 
         $name = $s->name;
+        $this->deactivateReason = '';
         $this->closeDelete();
-        session()->flash('svc_success', 'Layanan "' . $name . '" beserta resepnya dihapus karena belum pernah dipakai.');
+        session()->flash('svc_success', 'Layanan "' . $name . '" dinonaktifkan. Resep dan riwayat pesanan tetap utuh.');
     }
 
     public function deactivateInstead(): void
     {
-        if (!$this->has('is_active')) return;
-        $s = Service::find($this->deleteId);
-        if (!$s) { $this->closeDelete(); return; }
+        $this->confirmDelete();
+    }    
+    
 
-        $s->forceFill(['is_active' => false])->save();
-        $name = $s->name;
-        $this->closeDelete();
-        session()->flash('svc_success', 'Layanan "' . $name . '" dinonaktifkan. Tidak muncul lagi di pesanan baru, riwayat lama aman.');
-    }
 
     /* ================= DUPLIKAT ================= */
 
@@ -329,7 +353,8 @@ class Services extends Component
                 $new->forceFill($fill)->save();
 
                 if ($this->dupBom && $this->bomReady) {
-                    $bom = DB::table('service_boms')->where('service_id', $src->id)->first();
+                    $bom = DB::table('service_boms')->where('service_id', $src->id)
+                        ->orderByRaw('is_active DESC')->orderByDesc('version')->first();
                     if ($bom) {
                         $bomData = ['service_id' => $new->id, 'created_at' => now(), 'updated_at' => now()];
                         $bCols = Schema::getColumnListing('service_boms');
@@ -338,6 +363,8 @@ class Services extends Component
                         }
                         if (in_array('name', $bCols, true)) $bomData['name'] = 'Resep ' . $newName;
                         if (in_array('version', $bCols, true)) $bomData['version'] = 1;
+                        if (in_array('is_active', $bCols, true)) $bomData['is_active'] = true;
+                        if (in_array('code', $bCols, true)) $bomData['code'] = 'BOM-' . $new->id . '-1';
 
                         $newBomId = DB::table('service_boms')->insertGetId($bomData);
                         $items = DB::table('service_bom_items')->where($this->fkCol, $bom->id)->get();
@@ -386,10 +413,13 @@ class Services extends Component
         $this->validate([
             'bulkPercent' => 'required|numeric|min:0.1|max:200',
             'bulkDirection' => 'required|in:up,down',
+            'bulkReason' => 'required|string|min:5|max:300',
         ], [
             'bulkPercent.required' => 'Persentase penyesuaian wajib diisi.',
             'bulkPercent.min' => 'Persentase minimal 0,1%.',
             'bulkPercent.max' => 'Persentase maksimal 200%.',
+            'bulkReason.required' => 'Alasan penyesuaian harga massal wajib diisi.',
+            'bulkReason.min' => 'Alasan minimal 5 karakter.',
         ]);
 
         $pct = (float) $this->bulkPercent / 100;
@@ -403,15 +433,27 @@ class Services extends Component
         if ($this->bulkCategory !== 'all') $q->where('category_id', (int) $this->bulkCategory);
 
         $count = 0;
-        DB::transaction(function () use ($q, $factor, &$count) {
+        $reason = trim($this->bulkReason);
+        $dir = $this->bulkDirection;
+        $pctText = $this->bulkPercent;
+
+        DB::transaction(function () use ($q, $factor, &$count, $reason, $dir, $pctText) {
             foreach ($q->get() as $s) {
-                $s->forceFill(['price_per_m2' => round((float) $s->price_per_m2 * $factor, 2)])->save();
+                $old = (float) $s->price_per_m2;
+                $new = round($old * $factor, 2);
+                $s->forceFill(['price_per_m2' => $new])->save();
+
+                DecisionOverride::record('master', 'Service', $s->id, 'SERVICE_BULK_PRICE',
+                    'Penyesuaian harga massal ' . ($dir === 'up' ? 'naik' : 'turun') . ' ' . $pctText . '%.',
+                    $reason, ['old' => $old, 'new' => $new]);
+
                 $count++;
             }
         });
 
+        $this->bulkReason = '';
         $this->closeBulk();
-        session()->flash('svc_success', $count . ' layanan disesuaikan harganya ' . ($this->bulkDirection === 'up' ? 'naik' : 'turun') . ' ' . $this->bulkPercent . '%. Pesanan lama tidak berubah.');
+        session()->flash('svc_success', $count . ' layanan disesuaikan harganya ' . ($dir === 'up' ? 'naik' : 'turun') . ' ' . $pctText . '%. Alasan tercatat; pesanan lama tidak berubah.');
     }
 
     /* ================= DETAIL & FILTER ================= */
@@ -441,11 +483,13 @@ class Services extends Component
         $rows = DB::table('service_bom_items')
             ->join('service_boms', 'service_boms.id', '=', 'service_bom_items.' . $this->fkCol)
             ->join('materials', 'materials.id', '=', 'service_bom_items.material_id')
+            ->where('service_boms.is_active', true)   // HANYA versi aktif
             ->selectRaw('service_boms.service_id as sid')
             ->selectRaw('service_bom_items.material_id as mid')
             ->selectRaw('materials.name as mname')
             ->selectRaw('materials.unit as munit')
-            ->selectRaw('COALESCE(materials.price_per_m2,0) as mprice')
+            // biaya bahan dari HARGA BELI
+            ->selectRaw('COALESCE(NULLIF(materials.purchase_price,0), materials.price_per_m2, 0) as mprice')
             ->selectRaw('service_bom_items.' . $this->qtyCol . ' as qty')
             ->selectRaw($this->scrapCol ? 'COALESCE(service_bom_items.' . $this->scrapCol . ',0) as scrap' : '0 as scrap')
             ->get();

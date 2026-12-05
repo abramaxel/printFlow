@@ -507,6 +507,12 @@
                     <button type="button" wire:click="closeDelete" class="relative z-10 shrink-0 w-9 h-9 flex items-center justify-center rounded-xl bg-white/15 text-white hover:bg-white/25 transition-colors">{!! $vic('x', 'w-5 h-5') !!}</button>
                 </div>
                 <div class="p-6 space-y-4">
+                    <div class="rounded-xl bg-amber-50 border border-amber-200 p-4">
+                        <label class="block text-sm font-extrabold text-amber-900 mb-1.5">Alasan Penonaktifan <span class="text-red-500">*</span></label>
+                        <textarea wire:model="deactivateReason" rows="2" maxlength="300" placeholder="Contoh: tidak lagi diproduksi / digantikan item lain."
+                                  class="w-full px-4 py-3 text-base border border-amber-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/25"></textarea>
+                        <p class="mt-1.5 text-[11px] text-amber-800">Data tidak dihapus fisik. Riwayat tetap utuh; alasan dicatat pada jejak audit.</p>
+                    </div>
                     @if($deleteTarget['refs'] > 0)
                         <div class="rounded-xl bg-red-50 border border-red-200 px-4 py-3 flex items-start gap-2.5">
                             <span class="shrink-0 text-red-600 mt-0.5">{!! $vic('shield', 'w-4 h-4') !!}</span>
@@ -523,12 +529,12 @@
                     @else
                         <div class="rounded-xl bg-signal-100 border border-signal-300 px-4 py-3 flex items-start gap-2.5">
                             <span class="shrink-0 text-signal-700 mt-0.5">{!! $vic('check', 'w-4 h-4') !!}</span>
-                            <p class="text-sm text-brand-900">Layanan ini belum pernah dipakai pada pesanan mana pun. Aman dihapus permanen beserta resep bahannya.</p>
+                            <p class="text-sm text-brand-900">Layanan ini belum pernah dipakai pada pesanan mana pun. Tetap dinonaktifkan, bukan dihapus. Resep dan riwayat tetap utuh.</p>
                         </div>
                         <div class="flex flex-wrap gap-2.5">
                             <button type="button" wire:click="confirmDelete" class="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-red-600 text-white text-base font-extrabold hover:bg-red-700 shadow-md shadow-red-500/25 transition-all disabled:opacity-60" wire:loading.attr="disabled" wire:target="confirmDelete">
-                                <span wire:loading.remove wire:target="confirmDelete" class="inline-flex items-center gap-2">{!! $vic('trash', 'w-4 h-4') !!} Hapus Permanen</span>
-                                <span wire:loading wire:target="confirmDelete">Menghapus...</span>
+                                <span wire:loading.remove wire:target="confirmDelete" class="inline-flex items-center gap-2">{!! $vic('trash', 'w-4 h-4') !!} Nonaktifkan</span>
+                                <span wire:loading wire:target="confirmDelete">Memproses...</span>
                             </button>
                             <button type="button" wire:click="closeDelete" class="px-5 py-3.5 rounded-2xl bg-ice-200 text-brand-800 text-base font-bold hover:bg-ice-300 transition-colors">Batal</button>
                         </div>
@@ -651,7 +657,14 @@
                         <p class="text-sm text-amber-800">Perubahan berlaku untuk <b>pesanan baru saja</b>. Invoice dan pesanan yang sudah terbit tetap memakai harga lama.</p>
                     </div>
 
-                    <div class="flex flex-wrap gap-2.5">
+                                        <div class="rounded-xl bg-amber-50 border border-amber-200 p-4">
+                        <label class="block text-sm font-extrabold text-amber-900 mb-1.5">Alasan Penyesuaian Harga <span class="text-red-500">*</span></label>
+                        <textarea wire:model="bulkReason" rows="2" maxlength="300" placeholder="Contoh: kenaikan biaya bahan baku kuartal ini."
+                                  class="w-full px-4 py-3 text-base border border-amber-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/25"></textarea>
+                        @error('bulkReason') <p class="mt-1.5 text-sm font-semibold text-red-600">{{ $message }}</p> @enderror
+                        <p class="mt-1.5 text-[11px] text-amber-800">Setiap perubahan harga tercatat per layanan beserta alasannya.</p>
+                    </div>
+<div class="flex flex-wrap gap-2.5">
                         <button type="submit" class="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-brand-600 text-signal-300 text-base font-extrabold hover:bg-brand-700 transition-colors disabled:opacity-60" wire:loading.attr="disabled" wire:target="applyBulk">
                             <span wire:loading.remove wire:target="applyBulk" class="inline-flex items-center gap-2">{!! $vic('trend', 'w-4 h-4') !!} Terapkan Penyesuaian</span>
                             <span wire:loading wire:target="applyBulk">Menerapkan...</span>

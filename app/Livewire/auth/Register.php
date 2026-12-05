@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Auth\Events\Registered;
 use Illuminate\Validation\Rules\Password;
 
 #[Layout('components.layouts.auth')]
@@ -256,13 +258,23 @@ class Register extends Component
         if (in_array('tier', $cols, true)) $fill['tier'] = 'regular';
         if (in_array('is_guest', $cols, true)) $fill['is_guest'] = false;
         if (in_array('email_verified_at', $cols, true)) $fill['email_verified_at'] = now();
+        
+        $user = DB::transaction(function () use ($fill, $rec) {
+            $u = new User();
+            $u->forceFill($fill)->save();
 
-        $user = new User();
-        $user->forceFill($fill)->save();
+            if (method_exists($u, 'assignRole')) {
+                try { $u->assignRole('customer'); } catch (\Throwable $e) {}
+            }
 
-        $rec->forceFill(['verified_at' => now(), 'consumed_at' => now()])->save();
-        EmailVerificationOtp::where('email', $rec->email)->whereNull('consumed_at')->update(['consumed_at' => now()]);
+            $rec->forceFill(['verified_at' => now(), 'consumed_at' => now()])->save();
+            EmailVerificationOtp::where('email', $rec->email)->whereNull('consumed_at')
+                ->update(['consumed_at' => now()]);
 
+            return $u;
+        });
+
+        event(new Registered($user));
         Auth::login($user);
         session()->regenerate();
 

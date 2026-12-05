@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use App\Models\SystemParameter;
 
 #[Layout('components.layouts.admin')]
 #[Title('Buat Pesanan Baru')]
@@ -259,6 +260,7 @@ class OrderCreate extends Component
         $this->items[] = [
             'category_id' => '', 'service_id' => '', 'material_id' => '', 'size_id' => '',
             'duration_id' => null, 'quantity' => 1, 'notes' => '', 'design_files' => [],
+            'design_option' => 'upload',
         ];
         $this->calculateEstimatedPrice();
     }
@@ -299,6 +301,11 @@ class OrderCreate extends Component
             $this->items[$index]['material_id'] = '';
             $this->items[$index]['size_id']     = '';
             $this->calculateEstimatedPrice();
+            return;
+        }
+
+        if ($field === 'design_option') {
+            $this->setDesignOption($index, (string) ($this->items[$index]['design_option'] ?? 'upload'));
             return;
         }
 
@@ -369,18 +376,47 @@ class OrderCreate extends Component
         return null;
     }
 
+        /** Biaya jasa desain per item (parameter sistem). */
+    public function designFee(): float
+    {
+        return round((float) SystemParameter::val('design_service_fee', '25000'), 2);
+    }
+
+    public function setDesignOption($index, string $option): void
+    {
+        $index = (int) $index;
+        if (!isset($this->items[$index])) return;
+        if (!in_array($option, ['upload', 'service'], true)) return;
+
+        $this->items[$index]['design_option'] = $option;
+
+        if ($option === 'service') {
+            foreach (($this->items[$index]['design_files'] ?? []) as $file) {
+                if (is_object($file) && method_exists($file, 'deleteTemporary')) {
+                    try { $file->deleteTemporary(); } catch (\Throwable $e) {}
+                }
+            }
+            $this->items[$index]['design_files'] = [];
+        }
+
+        $this->resetErrorBag('items.' . $index . '.design_files');
+        $this->calculateEstimatedPrice();
+    }
+
     public function getItemSubtotal($index): float
     {
         $item = $this->items[$index] ?? null;
-        if (!$item || empty($item['service_id']) || empty($item['material_id']) || empty($item['size_id'])) return 0.0;
-        $service = Service::find($item['service_id']);
-        $material = Material::find($item['material_id']);
-        $size = Size::find($item['size_id']);
-        if (!$service || !$material || !$size) return 0.0;
-        $base = ((float) ($service->price_per_m2 ?? 0) + (float) ($material->price_per_m2 ?? 0))
-            * (float) ($size->area_m2 ?? 0)
-            * max(1, (int) ($item['quantity'] ?? 1));
-        return round($base, 2);
+        if (!$item) return 0.0;
+
+        // Pakai katalog yang sudah dimuat: nol query, konsisten dengan lineBase()
+        $s = $this->services[$item['service_id'] ?? ''] ?? null;
+        $m = $this->materials[$item['material_id'] ?? ''] ?? null;
+        $z = $this->sizes[$item['size_id'] ?? ''] ?? null;
+        if (!$s || !$m || !$z) return 0.0;
+
+        $base = ($s['price'] + $m['price']) * $z['area'] * max(1, (int) ($item['quantity'] ?? 1));
+        $design = (($item['design_option'] ?? 'upload') === 'service') ? $this->designFee() : 0.0;
+        return round($base + $design, 2);
     }
 
     public function formatRupiah($angka): string
@@ -566,18 +602,36 @@ class OrderCreate extends Component
                     $service  = Service::find($it['service_id']);
                     $material = Material::find($it['material_id']);
                     $size     = Size::find($it['size_id']);
-                    if (!$service || !$material || !$size) continue;
+                    if (!$service || !$material || !$size) {
+                        throw new \RuntimeException('Layanan, bahan, atau ukuran tidak ditemukan.');
+                    }
+                    if (!$service->is_active) throw new \RuntimeException('Layanan "' . $service->name . '" sudah nonaktif.');
+                    if (!$material->is_active) throw new \RuntimeException('Bahan "' . $material->name . '" sudah nonaktif.');
+                    if (!$size->is_active) throw new \RuntimeException('Ukuran "' . $size->name . '" sudah nonaktif.');
+
+                    $catId = (int) $it['category_id'];
+                    if ((int) $service->category_id !== $catId) {
+                        throw new \RuntimeException('Layanan "' . $service->name . '" bukan dari divisi yang dipilih.');
+                    }
+                    if ((int) $material->category_id !== $catId) {
+                        throw new \RuntimeException('Bahan "' . $material->name . '" bukan dari divisi yang dipilih.');
+                    }
+                    if ($size->category_id !== null && (int) $size->category_id !== $catId) {
+                        throw new \RuntimeException('Ukuran "' . $size->name . '" bukan dari divisi yang dipilih.');
+                    }
 
                     $qty  = max(1, (int) $it['quantity']);
                     $base = (($service->price_per_m2 ?? 0) + ($material->price_per_m2 ?? 0)) * ($size->area_m2 ?? 0) * $qty;
                     $mult = 1.0;
                     $fee = 0.0;
-                    $sub = round($base, 2);
+                    $designOption = ($it['design_option'] ?? 'upload') === 'service' ? 'service' : 'upload';
+                    $designFee = $designOption === 'service' ? $this->designFee() : 0.0;
+                    $sub = round($base + $designFee, 2);
                     $totalMaster += $sub;
                     $maxDays = max($maxDays, (int) ceil((float) $this->estimatedWorkDays));
 
                     $paths = [];
-                    foreach (($it['design_files'] ?? []) as $file) {
+                    foreach (($designOption === 'service' ? [] : ($it['design_files'] ?? [])) as $file) {
                         if (is_object($file)) $paths[] = $file->store('designs', 'public');
                     }
 
@@ -586,6 +640,7 @@ class OrderCreate extends Component
                         'quantity' => $qty, 'area_m2' => round(($size->area_m2 ?? 0) * $qty, 4),
                         'multiplier' => $mult, 'fee' => $fee, 'subtotal' => $sub,
                         'notes' => $it['notes'] ?? '', 'files' => $paths,
+                        'design_option' => $designOption, 'design_fee' => $designFee,
                     ];
                 }
 
@@ -633,6 +688,8 @@ class OrderCreate extends Component
                         'discount' => round($d['subtotal'] - $final, 2),
                         'final_subtotal' => $final,
                         'design_file' => $d['files'],
+                        'design_option' => $d['design_option'],
+                        'design_fee' => $d['design_fee'],
                         'notes' => $d['notes'],
                     ]);
                 }
@@ -649,14 +706,26 @@ class OrderCreate extends Component
                     $customer->forceFill($fill)->save();
                 }
 
-                return [$order, $deal];
+                $svcIds = collect($rows)->map(fn($r) => (int) $r['service']->id)->unique()->values()->all();
+                $withBom = \App\Models\ServiceBom::whereIn('service_id', $svcIds)
+                    ->where('is_active', true)->pluck('service_id')->map(fn($x) => (int) $x)->all();
+                $noBom = array_values(array_diff($svcIds, $withBom));
+
+                return [$order, $deal, $noBom];
             });
         } catch (\Throwable $e) {
             $this->addError('submit', $e->getMessage());
             return;
         }
 
-        [$order, $deal] = $result;
+        [$order, $deal, $noBom] = $result;
+
+        if (!empty($noBom)) {
+            $names = \App\Models\Service::whereIn('id', $noBom)->pluck('name')->implode(', ');
+            session()->flash('warning', 'Perhatian: layanan tanpa resep (BOM) aktif — ' . $names
+                . '. Pesanan tercatat, tetapi bahan belum bisa dihitung sampai resep dilengkapi.');
+        }
+
         session()->flash('success', 'Pesanan ' . $order->invoice_number . ' dibuat. Total deal: Rp ' . $this->formatRupiah($deal));
         return redirect()->route('admin.orders.show', $order->id);
     }
@@ -692,4 +761,4 @@ class OrderCreate extends Component
         $this->etaPreview = $this->etaPreviewDate((float) $this->estimatedWorkDays);
         return view('livewire.admin.order-create');
     }
-    }
+}

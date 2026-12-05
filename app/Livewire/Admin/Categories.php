@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use App\Models\DecisionOverride;
 
 #[Layout('components.layouts.admin')]
 #[Title('Manajemen Kategori')]
@@ -35,6 +36,7 @@ class Categories extends Component
     public ?int $moveTo = null;
 
     public ?int $detailId = null;
+    public string $deactivateReason = '';
 
     public array $cols = [];
     public bool $hasSizeCat = false;
@@ -139,14 +141,31 @@ class Categories extends Component
         session()->flash('cat_success', 'Divisi "' . $c->name . '" diperbarui.');
     }
 
-    public function toggleActive($id): void
+    public function toggleActive($id, ?string $reason = null): void
     {
         if (!$this->has('is_active')) return;
         $c = Category::find($id);
         if (!$c) return;
 
-        $c->forceFill(['is_active' => !(bool) $c->is_active])->save();
+        $turningOff = (bool) $c->is_active;
+        $reason = trim((string) ($reason ?? $this->deactivateReason));
 
+        if ($turningOff && $reason === '') {
+            $this->deleteId = (int) $c->id;
+            session()->flash('cat_error', 'Isi alasan penonaktifan divisi.');
+            return;
+        }
+
+        DB::transaction(function () use ($c, $turningOff, $reason) {
+            $c->forceFill(['is_active' => !$turningOff])->save();
+            if ($turningOff) {
+                DecisionOverride::record('master', 'Category', $c->id, 'CATEGORY_DEACTIVATED',
+                    'Divisi dinonaktifkan dari master.', $reason);
+            }
+        });
+
+        $this->deactivateReason = '';
+        $this->deleteId = null;
         session()->flash('cat_success', 'Divisi "' . $c->name . '" sekarang ' . ($c->is_active ? 'aktif' : 'nonaktif') . '. Data layanan & bahan tetap utuh.');
     }
 
@@ -171,25 +190,27 @@ class Categories extends Component
         $c = Category::find($this->deleteId);
         if (!$c) { $this->closeDelete(); return; }
 
+        $reason = trim($this->deactivateReason);
+        if ($reason === '') {
+            $this->addError('deactivateReason', 'Divisi tidak dapat dihapus. Isi alasan untuk MENONAKTIFKAN.');
+            return;
+        }
+
+        if ($this->moveTo && (int) $this->moveTo === (int) $c->id) {
+            $this->addError('moveTo', 'Divisi tujuan tidak boleh sama.');
+            return;
+        }
+
         $svc = Service::where('category_id', $c->id)->count();
         $mat = Material::where('category_id', $c->id)->count();
         $siz = $this->hasSizeCat ? Size::where('category_id', $c->id)->count() : 0;
         $used = $svc + $mat + $siz;
 
-        if ($used > 0 && !$this->moveTo) {
-            $this->addError('moveTo', 'Divisi ini masih dipakai. Pilih divisi tujuan pemindahan terlebih dahulu.');
-            return;
-        }
-
-        if ($this->moveTo && (int) $this->moveTo === (int) $c->id) {
-            $this->addError('moveTo', 'Divisi tujuan tidak boleh sama dengan yang dihapus.');
-            return;
-        }
-
         $targetName = null;
 
         try {
-            DB::transaction(function () use ($c, $used, &$targetName) {
+            DB::transaction(function () use ($c, $used, $reason, &$targetName) {
+                // Pemindahan isi HANYA bila dipilih sadar; dicatat sebagai keputusan
                 if ($used > 0 && $this->moveTo) {
                     $target = Category::find($this->moveTo);
                     if (!$target) throw new \RuntimeException('Divisi tujuan tidak ditemukan.');
@@ -198,21 +219,30 @@ class Categories extends Component
                     Service::where('category_id', $c->id)->update(['category_id' => $target->id]);
                     Material::where('category_id', $c->id)->update(['category_id' => $target->id]);
                     if ($this->hasSizeCat) Size::where('category_id', $c->id)->update(['category_id' => $target->id]);
+
+                    DecisionOverride::record('master', 'Category', $c->id, 'CATEGORY_CONTENT_MOVED',
+                        'Isi divisi dipindahkan ke divisi lain.', $reason,
+                        ['to' => $target->id, 'services' => $c->id ? Service::where('category_id', $target->id)->count() : 0]);
                 }
 
-                $c->delete();
+                // TIDAK ada hapus fisik
+                $c->forceFill(['is_active' => false])->save();
+
+                DecisionOverride::record('master', 'Category', $c->id, 'CATEGORY_DEACTIVATED',
+                    'Divisi dinonaktifkan dari master.', $reason, ['contents' => $used]);
             });
         } catch (\Throwable $e) {
-            session()->flash('cat_error', 'Gagal menghapus divisi: ' . $e->getMessage());
+            session()->flash('cat_error', 'Gagal memproses divisi: ' . $e->getMessage());
             return;
         }
 
         $name = $c->name;
+        $this->deactivateReason = '';
         $this->closeDelete();
 
         session()->flash('cat_success', $targetName
-            ? 'Divisi "' . $name . '" dihapus. Seluruh isinya dipindahkan ke "' . $targetName . '".'
-            : 'Divisi "' . $name . '" dihapus karena tidak memiliki data terkait.');
+            ? 'Divisi "' . $name . '" dinonaktifkan. Isinya dipindahkan ke "' . $targetName . '"; alasan tercatat.'
+            : 'Divisi "' . $name . '" dinonaktifkan. Data terkait tetap utuh.');
     }
 
     public function openDetail($id): void { $this->detailId = (int) $id; }
@@ -236,8 +266,26 @@ class Categories extends Component
             : collect();
 
         $svcValue = Service::selectRaw('category_id, COALESCE(SUM(price_per_m2),0) as v')->groupBy('category_id')->pluck('v', 'category_id');
-        $matStock = Material::selectRaw('category_id, COALESCE(SUM(stock - stock_reserved),0) as net, COALESCE(SUM(stock * COALESCE(price_per_m2,0)),0) as val')
+        // Nilai dari HARGA BELI; net dikurangi batch terblokir (B)
+        $matStock = Material::selectRaw('category_id, COALESCE(SUM(stock - stock_reserved),0) as net, COALESCE(SUM(stock * COALESCE(NULLIF(purchase_price,0), price_per_m2, 0)),0) as val')
             ->groupBy('category_id')->get()->keyBy('category_id');
+
+        $blockedByCat = collect();
+        if (Schema::hasTable('material_batches')) {
+            $today = now()->toDateString();
+            $blockedByCat = DB::table('material_batches')
+                ->join('materials', 'materials.id', '=', 'material_batches.material_id')
+                ->where('materials.is_batch_tracked', true)
+                ->where(function ($q) use ($today) {
+                    $q->where('material_batches.status', 'expired')
+                      ->orWhere(function ($w) use ($today) {
+                          $w->whereNotNull('material_batches.expiry_date')
+                            ->where('material_batches.expiry_date', '<', $today);
+                      });
+                })
+                ->selectRaw('materials.category_id as cid, COALESCE(SUM(material_batches.remaining_quantity),0) as b')
+                ->groupBy('materials.category_id')->pluck('b', 'cid');
+        }
 
         $rows = [];
         $totalSvc = 0; $totalMat = 0; $totalSiz = 0; $activeCount = 0; $emptyCount = 0; $stockValue = 0.0;
@@ -247,7 +295,7 @@ class Categories extends Component
             $m = (int) ($matCount[$c->id] ?? 0);
             $z = (int) ($sizCount[$c->id] ?? 0);
             $mv = (float) ($matStock[$c->id]->val ?? 0);
-            $mn = (float) ($matStock[$c->id]->net ?? 0);
+            $mn = max(0, (float) ($matStock[$c->id]->net ?? 0) - (float) ($blockedByCat[$c->id] ?? 0));
             $active = (bool) ($c->is_active ?? true);
 
             $totalSvc += $s; $totalMat += $m; $totalSiz += $z; $stockValue += $mv;
@@ -305,7 +353,7 @@ class Categories extends Component
                     ->get(['id', 'name', 'unit', 'stock', 'stock_reserved', 'minimum_stock'])
                     ->map(fn($x) => [
                         'id' => $x->id, 'name' => (string) $x->name, 'unit' => (string) ($x->unit ?? 'm²'),
-                        'net' => round((float) $x->stock - (float) $x->stock_reserved, 2),
+                        'net' => round((float) $x->n, 2),
                         'min' => (float) ($x->minimum_stock ?? 0),
                     ])->all();
             }

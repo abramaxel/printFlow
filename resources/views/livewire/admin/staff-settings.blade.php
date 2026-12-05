@@ -181,6 +181,18 @@
                             </div>
                         </div>
 
+                        <div class="rounded-xl bg-amber-50 border border-amber-200 p-4">
+                            <label for="ac-email-pw" class="block text-sm font-extrabold text-amber-900 mb-1.5">Kata Sandi Anda</label>
+                            <input id="ac-email-pw" wire:model="email_password" type="password" autocomplete="current-password"
+                                   placeholder="Wajib diisi hanya bila mengubah email"
+                                   class="ac-field w-full px-4 py-3 text-base border border-amber-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/25 @error('email_password') border-red-400 bg-red-50 @enderror">
+                            @error('email_password')
+                                <p class="mt-1.5 text-sm font-semibold text-red-600">{{ $message }}</p>
+                            @else
+                                <p class="mt-1 text-[11px] text-amber-800">Ubah email = perubahan sensitif: wajib konfirmasi sandi, dan status verifikasi email direset.</p>
+                            @enderror
+                        </div>
+
                         <div class="flex flex-wrap items-center gap-2.5 pt-1">
                             <button type="submit" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-brand-600 text-signal-300 text-base font-extrabold hover:bg-brand-700 shadow-md shadow-brand-900/25 transition-all disabled:opacity-60"
                                     wire:loading.attr="disabled" wire:target="saveProfile">

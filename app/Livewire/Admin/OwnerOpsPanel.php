@@ -14,6 +14,7 @@ use App\Models\MaterialMovement;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use App\Support\StockMetrics;
 
 class OwnerOpsPanel extends Component
 {
@@ -34,7 +35,7 @@ class OwnerOpsPanel extends Component
         // --- Purchasing: PR & penerimaan ---
         $prPending = PurchaseRequest::where('status', 'pending')->count();
         $prPendingValue = (float) PurchaseRequest::where('status', 'pending')->sum('estimated_cost');
-        $prAwaitingReceipt = PurchaseRequest::whereIn('status', ['approved', 'ordered'])->count();
+        $prAwaitingReceipt = PurchaseRequest::whereIn('status', ['approved', 'partially_received'])->count();
         $recentPrs = PurchaseRequest::with('material')
             ->where('status', 'pending')
             ->orderByRaw("CASE WHEN urgency = 'critical' THEN 0 ELSE 1 END")
@@ -59,10 +60,12 @@ class OwnerOpsPanel extends Component
         [$expCount, $expQty, $expBatches] = $this->expiryAlerts();
 
         // --- Integritas & kepatuhan ---
-        $overReserved = Material::where('is_active', true)
-            ->whereRaw('(stock - stock_reserved) < 0')
-            ->orderByRaw('(stock - stock_reserved) ASC')
-            ->limit(3)->get();
+        $allMats = Material::where('is_active', true)->get();
+        $metrics = StockMetrics::forMaterials($allMats);
+        $overReserved = $allMats
+            ->filter(fn($m) => (float) ($metrics[(int) $m->id]['n'] ?? 0) < 0)
+            ->sortBy(fn($m) => (float) ($metrics[(int) $m->id]['n'] ?? 0))
+            ->take(3)->values();
         $ropUnset = Material::where('is_active', true)->where('minimum_stock', 0)->count();
         $noBom = $this->servicesWithoutBom();
         $adjMonth = MaterialMovement::where('movement_type', 'adjustment')
@@ -152,7 +155,7 @@ class OwnerOpsPanel extends Component
             return 0;
         }
         return Service::where('is_active', true)
-            ->whereNotIn('id', DB::table('service_boms')->select('service_id'))
+            ->whereNotIn('id', DB::table('service_boms')->where('is_active', true)->select('service_id'))
             ->count();
     }
 }

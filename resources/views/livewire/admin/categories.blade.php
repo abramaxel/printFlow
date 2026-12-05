@@ -333,7 +333,7 @@
                             <p class="text-sm text-amber-800">Divisi ini masih dipakai <b>{{ $deleteTarget['total'] }} data</b>. Pilih divisi tujuan agar seluruh layanan, bahan, dan ukuran dipindahkan lebih dulu — tidak ada data yang hilang.</p>
                         </div>
                         <div>
-                            <label class="block text-sm font-extrabold text-brand-950 mb-1.5">Pindahkan semua isi ke <span class="text-red-500">*</span></label>
+                            <label class="block text-sm font-extrabold text-brand-950 mb-1.5">Pindahkan semua isi ke (opsional)</label>
                             <select wire:model="moveTo" class="ct-select w-full pl-4 pr-10 py-3 text-base border border-ice-300 rounded-xl bg-white cursor-pointer @error('moveTo') border-red-400 bg-red-50 @enderror">
                                 <option value="">— pilih divisi tujuan —</option>
                                 @foreach($moveOptions as $m)
@@ -345,15 +345,21 @@
                     @else
                         <div class="rounded-xl bg-signal-100 border border-signal-300 px-4 py-3 flex items-start gap-2.5">
                             <span class="shrink-0 text-signal-700 mt-0.5">{!! $kic('check', 'w-4 h-4') !!}</span>
-                            <p class="text-sm text-brand-900">Divisi ini kosong — tidak ada layanan, bahan, atau ukuran yang terhubung. Aman dihapus permanen.</p>
+                            <p class="text-sm text-brand-900">Divisi ini kosong — tidak ada layanan, bahan, atau ukuran yang terhubung. Tetap dinonaktifkan, bukan dihapus.</p>
                         </div>
                     @endif
 
-                    <div class="flex flex-wrap gap-2.5">
+                                        <div class="rounded-xl bg-amber-50 border border-amber-200 p-4">
+                        <label class="block text-sm font-extrabold text-amber-900 mb-1.5">Alasan Penonaktifan <span class="text-red-500">*</span></label>
+                        <textarea wire:model="deactivateReason" rows="2" maxlength="300" placeholder="Contoh: tidak lagi diproduksi / digantikan item lain."
+                                  class="w-full px-4 py-3 text-base border border-amber-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/25"></textarea>
+                        <p class="mt-1.5 text-[11px] text-amber-800">Data tidak dihapus fisik. Riwayat tetap utuh; alasan dicatat pada jejak audit.</p>
+                    </div>
+<div class="flex flex-wrap gap-2.5">
                         <button type="button" wire:click="confirmDelete"
                                 class="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-red-600 text-white text-base font-extrabold hover:bg-red-700 shadow-md shadow-red-500/25 transition-all disabled:opacity-60"
                                 wire:loading.attr="disabled" wire:target="confirmDelete">
-                            <span wire:loading.remove wire:target="confirmDelete" class="inline-flex items-center gap-2">{!! $kic('trash', 'w-4 h-4') !!} {{ $deleteTarget['total'] > 0 ? 'Pindahkan & Hapus' : 'Hapus Divisi' }}</span>
+                            <span wire:loading.remove wire:target="confirmDelete" class="inline-flex items-center gap-2">{!! $kic('trash', 'w-4 h-4') !!} {{ $deleteTarget['total'] > 0 ? 'Pindahkan & Nonaktifkan' : 'Nonaktifkan Divisi' }}</span>
                             <span wire:loading wire:target="confirmDelete">Memproses...</span>
                         </button>
                         <button type="button" wire:click="closeDelete" class="px-5 py-3.5 rounded-2xl bg-ice-200 text-brand-800 text-base font-bold hover:bg-ice-300 transition-colors">Batal</button>

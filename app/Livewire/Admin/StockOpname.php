@@ -43,7 +43,7 @@ class StockOpname extends Component
 
     private function priceOf($m): float
     {
-        foreach (['price_per_m2', 'price', 'unit_price'] as $k) {
+        foreach (['purchase_price', 'price_per_m2'] as $k) {
             $v = (float) ($m->{$k} ?? 0);
             if ($v > 0) return $v;
         }
@@ -94,40 +94,18 @@ class StockOpname extends Component
             $query->where('category_id', $catId);
         }
 
-        $materials = $scope === 'manual' ? collect() : $query->orderBy('name')->get();
+        $ids = $scope === 'manual' ? [] : $query->orderBy('name')->pluck('id')->all();
 
-        $id = DB::transaction(function () use ($scope, $catId, $materials) {
-            $sid = DB::table('stock_opnames')->insertGetId([
-                'opname_number' => $this->nextNumber(),
-                'status' => 'draft',
-                'scope' => $scope,
-                'category_id' => $catId,
-                'counted_by' => auth()->id(),
-                'items_count' => $materials->count(),
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
+        try {
+            $session = app(\App\Services\StockOpnameService::class)
+                ->openSession($ids, $scope, null, $catId);
+        } catch (\Throwable $e) {
+            session()->flash('op_error', 'Gagal membuat lembar: ' . $e->getMessage());
+            return;
+        }
 
-            foreach ($materials as $m) {
-                DB::table('stock_opname_items')->insert([
-                    'stock_opname_id' => $sid,
-                    'material_id' => $m->id,
-                    'system_qty' => round((float) $m->stock, 4),
-                    'reserved_qty' => round((float) $m->stock_reserved, 4),
-                    'physical_qty' => null,
-                    'variance_qty' => 0,
-                    'unit_cost' => $this->priceOf($m),
-                    'variance_value' => 0,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-            }
-
-            return $sid;
-        });
-
-        $this->openSession($id);
-        session()->flash('op_success', 'Lembar opname dibuat. Mulai hitung fisik bahan.');
+        $this->openSession($session->id);
+        session()->flash('op_success', 'Lembar opname dibuat dengan cuplikan waktu. Mulai hitung fisik.');
     }
 
     public function openSession($id): void
@@ -155,13 +133,17 @@ class StockOpname extends Component
 
         foreach ($rows as $r) {
             $m = $materials[$r->material_id] ?? null;
-            $this->items[] = [
+                $this->items[] = [
                 'id' => (int) $r->id,
                 'material_id' => (int) $r->material_id,
+                'batch_id' => $r->material_batch_id ? (int) $r->material_batch_id : null,
+                'batch_number' => (string) ($r->material_batch_id
+                    ? DB::table('material_batches')->where('id', $r->material_batch_id)->value('batch_number') : ''),
                 'name' => (string) ($m->name ?? 'Bahan dihapus'),
                 'category' => (string) ($cats[$m->category_id] ?? 'Tanpa divisi'),
                 'unit' => (string) ($m->unit ?? 'm²'),
                 'system_qty' => (float) $r->system_qty,
+                'expected_qty' => $r->expected_quantity === null ? (float) $r->system_qty : (float) $r->expected_quantity,
                 'reserved_qty' => (float) $r->reserved_qty,
                 'physical_qty' => $r->physical_qty === null ? '' : (string) (float) $r->physical_qty,
                 'variance_qty' => (float) $r->variance_qty,
@@ -196,23 +178,24 @@ class StockOpname extends Component
                 $it['variance_qty'] = 0.0;
                 $it['variance_value'] = 0.0;
                 DB::table('stock_opname_items')->where('id', $it['id'])->update([
-                    'physical_qty' => null, 'variance_qty' => 0, 'variance_value' => 0, 'updated_at' => now(),
+                    'physical_qty' => null, 'variance_qty' => 0, 'variance_value' => 0,
+                    'expected_quantity' => null, 'counted_at' => null, 'reason' => null,
+                    'updated_at' => now(),
                 ]);
             } else {
                 $phys = max(0, round((float) str_replace(',', '.', (string) $value), 4));
-                $var = round($phys - $it['system_qty'], 4);
-                $val = round($var * $it['unit_cost'], 2);
+                try {
+                    $row = app(\App\Services\StockOpnameService::class)
+                        ->count($it['id'], $phys, $it['reason'] ?: null, $it['notes'] ?: null);
+                } catch (\Throwable $e) {
+                    session()->flash('op_error', $e->getMessage());
+                    return;
+                }
                 $it['physical_qty'] = (string) $phys;
-                $it['variance_qty'] = $var;
-                $it['variance_value'] = $val;
-                if ($var == 0.0) $it['reason'] = '';
-                DB::table('stock_opname_items')->where('id', $it['id'])->update([
-                    'physical_qty' => $phys,
-                    'variance_qty' => $var,
-                    'variance_value' => $val,
-                    'reason' => $var == 0.0 ? null : ($it['reason'] ?: null),
-                    'updated_at' => now(),
-                ]);
+                $it['variance_qty'] = (float) $row->variance_qty;
+                $it['variance_value'] = (float) $row->variance_value;
+                $it['expected_qty'] = (float) $row->expected_quantity;
+                if ((float) $row->variance_qty == 0.0) $it['reason'] = '';
             }
         }
 
@@ -229,11 +212,36 @@ class StockOpname extends Component
         $this->refreshTotals();
     }
 
-    public function fillMatch(int $index): void
+        public function fillMatch(int $index): void
     {
         if (!isset($this->items[$index])) return;
-        $this->items[$index]['physical_qty'] = (string) $this->items[$index]['system_qty'];
-        $this->updatedItems($this->items[$index]['physical_qty'], $index . '.physical_qty');
+        $it = $this->items[$index];
+
+        $live = !empty($it['batch_id'])
+            ? (float) DB::table('material_batches')->where('id', $it['batch_id'])->value('remaining_quantity')
+            : (float) Material::whereKey($it['material_id'])->value('stock');
+
+        $this->items[$index]['physical_qty'] = (string) $live;
+        $this->updatedItems((string) $live, $index . '.physical_qty');
+    }
+
+    public function addMaterial($id): void
+    {
+        if (!$this->sessionId) return;
+
+        try {
+            $added = app(\App\Services\StockOpnameService::class)->addItem($this->sessionId, (int) $id);
+        } catch (\Throwable $e) {
+            session()->flash('op_error', $e->getMessage());
+            return;
+        }
+
+        if ($added === 0) session()->flash('op_warning', 'Bahan itu sudah ada di lembar opname.');
+
+        $this->addQuery = '';
+        $this->addMatches = [];
+        $this->loadItems();
+        $this->refreshTotals();
     }
 
     public function fillAllMatch(): void
@@ -271,34 +279,6 @@ class StockOpname extends Component
             ])->all();
     }
 
-    public function addMaterial($id): void
-    {
-        if (!$this->sessionId) return;
-        $m = Material::find($id);
-        if (!$m) return;
-
-        $exists = DB::table('stock_opname_items')->where('stock_opname_id', $this->sessionId)->where('material_id', $m->id)->exists();
-        if ($exists) {
-            session()->flash('op_warning', 'Bahan itu sudah ada di lembar opname.');
-            return;
-        }
-
-        DB::table('stock_opname_items')->insert([
-            'stock_opname_id' => $this->sessionId,
-            'material_id' => $m->id,
-            'system_qty' => round((float) $m->stock, 4),
-            'reserved_qty' => round((float) $m->stock_reserved, 4),
-            'unit_cost' => $this->priceOf($m),
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        $this->addQuery = '';
-        $this->addMatches = [];
-        $this->loadItems();
-        $this->refreshTotals();
-    }
-
     public function saveNotes(): void
     {
         if (!$this->sessionId) return;
@@ -331,114 +311,22 @@ class StockOpname extends Component
         ]);
     }
 
-    public function post(): void
+       public function post(): void
     {
         if (!$this->sessionId) return;
 
-        $session = DB::table('stock_opnames')->where('status', 'draft')->find($this->sessionId);
-        if (!$session) {
-            session()->flash('op_error', 'Lembar opname sudah diposting atau dibatalkan.');
-            return;
-        }
-
-        $rows = DB::table('stock_opname_items')->where('stock_opname_id', $this->sessionId)->get();
-        if ($rows->isEmpty()) {
-            session()->flash('op_error', 'Lembar opname masih kosong. Tambahkan bahan dulu.');
-            return;
-        }
-
-        foreach ($rows as $r) {
-            if ($r->physical_qty === null) {
-                session()->flash('op_error', 'Masih ada bahan yang belum dihitung fisik. Lengkapi semua baris.');
-                $this->rowFilter = 'uncounted';
-                return;
-            }
-            if ((float) $r->variance_qty != 0.0 && empty($r->reason)) {
-                session()->flash('op_error', 'Setiap selisih wajib punya alasan. Periksa baris bertanda selisih.');
-                $this->rowFilter = 'variance';
-                return;
-            }
-            if ((float) $r->variance_qty != 0.0 && $r->reason === 'other' && empty($r->notes)) {
-                session()->flash('op_error', 'Alasan "Sebab lain" wajib dijelaskan pada catatan baris.');
-                $this->rowFilter = 'variance';
-                return;
-            }
-        }
-
-        $reasons = $this->reasons();
-
         try {
-            DB::transaction(function () use ($rows, $session, $reasons) {
-                foreach ($rows as $r) {
-                    $var = (float) $r->variance_qty;
-                    if ($var == 0.0) continue;
-
-                    $m = Material::whereKey($r->material_id)->lockForUpdate()->first();
-                    if (!$m) continue;
-
-                    $phys = max(0, (float) $r->physical_qty);
-                    $reserved = (float) $m->stock_reserved;
-                    $clampNote = '';
-                    if ($reserved > $phys) {
-                        $clampNote = ' Alokasi produksi disesuaikan dari ' . number_format($reserved, 2) . ' menjadi ' . number_format($phys, 2) . '.';
-                        $reserved = $phys;
-                    }
-
-                    $m->stock = $phys;
-                    $m->stock_reserved = $reserved;
-                    $m->save();
-
-                    if (!empty($this->moveCols)) {
-                        $qty = abs($var);
-                        $cost = (float) $r->unit_cost;
-                        $label = $reasons[$r->reason] ?? 'Penyesuaian opname';
-                        $note = '[OPNAME ' . $session->opname_number . '] ' . $label
-                            . ' — sistem ' . number_format((float) $r->system_qty, 2)
-                            . ' → fisik ' . number_format($phys, 2) . ' ' . ($m->unit ?? '')
-                            . ($r->notes ? ' · ' . $r->notes : '') . $clampNote;
-
-                        $map = [
-                            'material_id' => $m->id,
-                            'movement_type' => $var > 0 ? 'in' : 'out',
-                            'sub_type' => 'opname',
-                            'quantity' => $qty,
-                            'unit' => $m->unit ?? 'm2',
-                            'unit_cost' => $cost,
-                            'total_cost' => round($qty * $cost, 2),
-                            'movement_date' => now()->toDateString(),
-                            'reference_type' => 'stock_opname',
-                            'reference_id' => $session->id,
-                            'notes' => mb_substr($note, 0, 500),
-                            'user_id' => auth()->id(),
-                        ];
-                        $data = [];
-                        foreach ($map as $k => $v) {
-                            if (in_array($k, $this->moveCols, true) && !is_null($v)) $data[$k] = $v;
-                        }
-                        if (in_array('created_at', $this->moveCols, true)) $data['created_at'] = now();
-                        if (in_array('updated_at', $this->moveCols, true)) $data['updated_at'] = now();
-                        if (isset($data['material_id'])) DB::table('material_movements')->insert($data);
-                    }
-                }
-
-                $this->refreshTotals();
-
-                DB::table('stock_opnames')->where('id', $session->id)->update([
-                    'status' => 'posted',
-                    'posted_by' => auth()->id(),
-                    'posted_at' => now(),
-                    'notes' => mb_substr(trim($this->sessionNotes), 0, 500) ?: $session->notes,
-                    'updated_at' => now(),
-                ]);
-            });
+            $res = app(\App\Services\StockOpnameService::class)->post($this->sessionId);
         } catch (\Throwable $e) {
             session()->flash('op_error', 'Gagal posting: ' . $e->getMessage());
             return;
         }
 
-        $number = $session->opname_number;
+        $number = (string) DB::table('stock_opnames')->where('id', $this->sessionId)->value('opname_number');
         $this->closeWorkspace();
-        session()->flash('op_success', 'Opname ' . $number . ' diposting. Stok diperbarui dan koreksi tercatat di audit trail.');
+
+        session()->flash('op_success', 'Opname ' . $number . ' diposting. Selisih diterapkan sebagai DELTA pada saldo terkini; '
+            . $res['released'] . ' penyesuaian reservasi tercatat.');
     }
 
     public function cancelSession(): void

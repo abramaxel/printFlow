@@ -32,6 +32,11 @@ class Orders extends Component
 
     public function mount(): void
     {
+        $role = (string) (auth()->user()->role ?? '');
+        if (!in_array($role, ['owner', 'super_admin', 'admin', 'cs', 'produksi', 'production'], true)) {
+            abort(403, 'Daftar pesanan hanya untuk staf internal.');
+        }
+
         $this->statusFilter = (string) request('status', $this->statusFilter);
         $this->hasTracking  = Schema::hasColumn('orders', 'tracking_number');
     }

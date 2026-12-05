@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Carbon\Carbon;
+use App\Support\StockMetrics;
 
 #[Layout('components.layouts.admin')]
 #[Title('Dashboard')]
@@ -99,7 +100,7 @@ class Dashboard extends Component
 
     private function priceOf($m): float
     {
-        foreach (['price_per_m2', 'price', 'unit_price'] as $k) {
+        foreach (['purchase_price', 'price_per_m2'] as $k) {
             $v = (float) ($m->{$k} ?? 0);
             if ($v > 0) return $v;
         }
@@ -121,7 +122,8 @@ class Dashboard extends Component
         $mats = Material::whereIn('id', $rows->pluck('material_id')->filter()->unique())->get()->keyBy('id');
         foreach ($rows as $r) {
             $m = $mats[$r->material_id] ?? null;
-            $sum += (float) ($r->{$qty} ?? 0) * ($m ? $this->priceOf($m) : 0);
+            $stored = (float) ($r->estimated_cost ?? 0);
+            $sum += $stored > 0 ? $stored : (float) ($r->{$qty} ?? 0) * ($m ? $this->priceOf($m) : 0);
         }
         return round($sum, 2);
     }
@@ -164,14 +166,21 @@ class Dashboard extends Component
         $prValue = $this->prEstimate();
         $waitingInvoice = Order::where('status', 'waiting_invoice')->count();
 
-        $criticalTotal = Material::where('is_active', true)->whereRaw('(stock - stock_reserved) <= minimum_stock')->count();
-        $outOfStock = Material::where('is_active', true)->whereRaw('(stock - stock_reserved) <= 0')->count();
+        $activeMats = Material::where('is_active', true)->get();
+        $metrics = StockMetrics::forMaterials($activeMats);
+        $criticalTotal = 0; $outOfStock = 0;
+        foreach ($metrics as $mm) {
+            if (in_array($mm['status'], ['mendesak', 'peringatan'], true)) $criticalTotal++;
+            if ($mm['n'] <= 0) $outOfStock++;
+        }
         $noRop = Material::where('is_active', true)->where(function ($q) {
             $q->whereNull('minimum_stock')->orWhere('minimum_stock', '<=', 0);
         })->count();
 
         $svcTotal = Service::where('is_active', true)->count();
-        $withBom = Schema::hasTable('service_boms') ? (int) DB::table('service_boms')->distinct()->count('service_id') : 0;
+        $withBom = Schema::hasTable('service_boms')
+            ? (int) DB::table('service_boms')->where('is_active', true)->distinct()->count('service_id')
+            : 0;
         $noBom = max(0, $svcTotal - $withBom);
 
         $pick = function (array $names) {
@@ -340,27 +349,27 @@ class Dashboard extends Component
 
     private function criticalStockAlerts(): array
     {
-        $pipelineDemand = OrderItem::whereIn('order_id', Order::whereIn('status', ['paid', 'processing'])->pluck('id'))
-            ->selectRaw('material_id, SUM(area_m2) AS total')->groupBy('material_id')->pluck('total', 'material_id');
+        $mats = Material::with('category')->where('is_active', true)->get();
+        $metrics = StockMetrics::forMaterials($mats);
 
-        return Material::with('category')->where('is_active', true)->get()
-            ->map(function ($m) use ($pipelineDemand) {
-                $available = (float) $m->stock - (float) ($m->stock_reserved ?? 0);
-                $net = $available - (float) ($pipelineDemand[$m->id] ?? 0);
-                $minimum = (float) ($m->minimum_stock ?? 0);
-                $status = match (true) {
-                    $net <= 0 => 'out_of_stock',
-                    $net <= $minimum => 'critical',
-                    default => 'safe',
-                };
-                return [
-                    'id' => $m->id, 'name' => $m->name, 'unit' => $m->unit ?? 'm²',
-                    'stock' => (float) $m->stock, 'reserved' => (float) ($m->stock_reserved ?? 0),
-                    'available' => $available, 'pipeline' => (float) ($pipelineDemand[$m->id] ?? 0),
-                    'net_available' => $net, 'minimum_stock' => $minimum, 'status' => $status,
-                ];
-            })
-            ->filter(fn ($r) => $r['status'] !== 'safe')
-            ->sortBy(fn ($r) => $r['net_available'])->take(8)->values()->all();
-    }
-}
+        $rows = [];
+        foreach ($mats as $m) {
+            $mm = $metrics[(int) $m->id] ?? null;
+            if (!$mm) continue;
+            if (!in_array($mm['status'], ['mendesak', 'peringatan'], true)) continue;
+
+            $rows[] = [
+                'id' => $m->id, 'name' => $m->name, 'unit' => $m->unit ?? 'm²',
+                'stock' => $mm['s'], 'blocked' => $mm['b'], 'usable' => $mm['u'],
+                'reserved' => $mm['r'], 'available' => $mm['u'],
+                'pipeline' => $mm['shortage'],
+                'net_available' => $mm['n'],
+                'minimum_stock' => $mm['min'], 'rop' => $mm['rop'],
+                'status' => $mm['n'] <= 0 ? 'out_of_stock' : 'critical',
+                'status_label' => $mm['status'],
+            ];
+        }
+
+        usort($rows, fn($a, $b) => $a['net_available'] <=> $b['net_available']);
+        return array_slice($rows, 0, 8);
+    }}

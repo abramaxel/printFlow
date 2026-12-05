@@ -409,6 +409,14 @@
                                 @if($l['notes'])
                                     <p class="mt-1.5 text-[11px] italic text-gray-500">"{{ $l['notes'] }}"</p>
                                 @endif
+                                @if(!empty($l['design_service']))
+                                    <div class="mt-1.5">
+                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-brand-50 border border-brand-200 text-brand-700 text-[10px] font-extrabold">
+                                            {!! $oic('flask', 'w-3 h-3') !!} Jasa Desain
+                                            <span class="tabular-nums">Rp {{ number_format($l['design_fee'], 0, ',', '.') }}</span>
+                                        </span>
+                                    </div>
+                                @endif
                                 @if(count($l['files']))
                                     <div class="mt-1.5 flex flex-wrap gap-1.5">
                                         @foreach($l['files'] as $df)
