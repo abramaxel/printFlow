@@ -7,9 +7,9 @@
                 <p class="mt-1 text-emerald-100/75 text-sm">Periode {{ $from }} s/d {{ $to }} · margin atas biaya bahan (bukan laba bersih)</p>
             </div>
             <div class="flex flex-wrap items-end gap-2">
-                <div><label class="block text-[11px] text-emerald-100/60 mb-1">Dari</label><input type="date" wire:model="from" class="px-3 py-2 rounded-xl text-brand-950 text-sm"></div>
-                <div><label class="block text-[11px] text-emerald-100/60 mb-1">Sampai</label><input type="date" wire:model="to" class="px-3 py-2 rounded-xl text-brand-950 text-sm"></div>
-                <button type="button" wire:click="downloadPdf" class="px-5 py-2.5 rounded-2xl bg-signal-400 text-brand-950 font-extrabold hover:bg-signal-500">Unduh PDF</button>
+                <div><label class="block text-[11px] text-emerald-100/60 mb-1">Dari</label><input type="date" wire:model="from" class="px-3 py-2 rounded-xl bg-white text-brand-950 text-sm border border-ice-200 shadow-sm focus:outline-none focus:ring-2 focus:ring-signal-400"></div>
+                <div><label class="block text-[11px] text-emerald-100/60 mb-1">Sampai</label><input type="date" wire:model="to" class="px-3 py-2 rounded-xl bg-white text-brand-950 text-sm border border-ice-200 shadow-sm focus:outline-none focus:ring-2 focus:ring-signal-400"></div>
+                <a href="{{ route('admin.reports.profit.pdf', ['from' => $from, 'to' => $to]) }}" target="_blank" rel="noopener" class="px-5 py-2.5 rounded-2xl bg-signal-400 text-brand-950 font-extrabold hover:bg-signal-500">Unduh PDF</a>
             </div>
         </div>
     </div>

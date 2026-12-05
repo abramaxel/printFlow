@@ -6,7 +6,7 @@
                 <h1 class="text-2xl font-extrabold tracking-tight">Valuasi Stok</h1>
                 <p class="mt-1 text-emerald-100/75 text-sm">Nilai persediaan pada harga beli · per {{ $generated_at->format('d M Y H:i') }}</p>
             </div>
-            <button type="button" wire:click="downloadPdf" class="px-5 py-3 rounded-2xl bg-signal-400 text-brand-950 font-extrabold hover:bg-signal-500">Unduh PDF</button>
+            <a href="{{ route('admin.reports.stock-value.pdf') }}" target="_blank" rel="noopener" class="px-5 py-3 rounded-2xl bg-signal-400 text-brand-950 font-extrabold hover:bg-signal-500">Unduh PDF</a>
         </div>
     </div>
 

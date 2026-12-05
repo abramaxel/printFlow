@@ -6,10 +6,9 @@
                 <h1 class="text-2xl font-extrabold tracking-tight">Laporan MRP</h1>
                 <p class="mt-1 text-emerald-100/75 text-sm">Kebutuhan & rencana pembelian bahan · proyeksi per {{ $generated_at->format('d M Y H:i') }}</p>
             </div>
-            <button type="button" wire:click="downloadPdf"
-                class="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-signal-400 text-brand-950 font-extrabold hover:bg-signal-500 transition-colors">
+            <a href="{{ route('admin.reports.mrp.pdf') }}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-signal-400 text-brand-950 font-extrabold hover:bg-signal-500 transition-colors">
                 Unduh PDF
-            </button>
+            </a>
         </div>
     </div>
 
