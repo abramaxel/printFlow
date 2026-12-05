@@ -8,9 +8,9 @@
             </div>
             <div class="flex flex-wrap items-end gap-2">
                 <div><label class="block text-[11px] text-emerald-100/60 mb-1">Dari</label>
-                    <input type="date" wire:model="from" class="px-3 py-2 rounded-xl text-brand-950 text-sm"></div>
+                    <input type="date" wire:model="from" class="px-3 py-2 rounded-xl bg-white text-brand-950 text-sm"></div>
                 <div><label class="block text-[11px] text-emerald-100/60 mb-1">Sampai</label>
-                    <input type="date" wire:model="to" class="px-3 py-2 rounded-xl text-brand-950 text-sm"></div>
+                    <input type="date" wire:model="to" class="px-3 py-2 rounded-xl bg-white text-brand-950 text-sm"></div>
                 <button type="button" wire:click="downloadPdf" class="px-5 py-2.5 rounded-2xl bg-signal-400 text-brand-950 font-extrabold hover:bg-signal-500">Unduh PDF</button>
             </div>
         </div>

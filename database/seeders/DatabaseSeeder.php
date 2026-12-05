@@ -15,6 +15,7 @@ class DatabaseSeeder extends Seeder
             ServiceSeeder::class,
             ProcessingDurationSeeder::class,
             SuperAdminSeeder::class,
+            BusinessSeeder::class, // ← TAMBAH INI
         ]);
     }
 }
