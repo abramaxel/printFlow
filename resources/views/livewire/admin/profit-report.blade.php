@@ -30,7 +30,7 @@
 
     @if($margin['no_cost_count'] > 0)
         <div class="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800">
-            {{ $margin['no_cost_count'] }} pesanan belum punya biaya bahan aktual (belum produksi) — marginnya belum reflects biaya sesungguhnya.
+            {{ $margin['no_cost_count'] }} pesanan belum punya biaya bahan aktual (belum produksi) · marginnya belum reflects biaya sesungguhnya.
         </div>
     @endif
 

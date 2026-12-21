@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 #[Layout('components.layouts.admin')]
-#[Title('Purchase Request — Persetujuan Owner')]
+#[Title('Purchase Request · Persetujuan Owner')]
 class PurchaseRequests extends Component
 {
     use WithPagination;
@@ -267,7 +267,7 @@ class PurchaseRequests extends Component
                     'approved_by' => auth()->id(),
                     'approved_at' => now(),
                     'rejection_reason' => $reason,
-                    'notes' => $this->appendNote($pr, '[DITOLAK ' . now()->format('d M Y H:i') . '] oleh ' . (auth()->user()->name ?? 'Owner') . ' — ' . $reason),
+                    'notes' => $this->appendNote($pr, '[DITOLAK ' . now()->format('d M Y H:i') . '] oleh ' . (auth()->user()->name ?? 'Owner') . ' · ' . $reason),
                 ])->save();
 
                 $this->recordHistory($pr, 'reject', $from, $reason);

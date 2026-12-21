@@ -96,7 +96,7 @@ class CustomerDashboard extends Component
             'whatsapp' => $wa,
             'name'     => config('app.brand.name', 'FC Murni Jaya'),
             'address'  => (string) config('app.brand.address', ''),
-            'hours'    => (string) config('app.brand.hours', 'Senin–Sabtu, 08.00–17.00'),
+            'hours'    => (string) config('app.brand.hours', 'Senin-Sabtu, 08.00-17.00'),
         ];
     }
 

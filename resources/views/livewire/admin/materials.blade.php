@@ -324,7 +324,7 @@
                         <div>
                             <label class="block text-sm font-extrabold text-brand-950 mb-1.5">Divisi Produksi <span class="text-red-500">*</span></label>
                             <select wire:model="cCategory" class="mt-select w-full pl-4 pr-10 py-3 text-base border border-ice-300 rounded-xl bg-white cursor-pointer @error('cCategory') border-red-400 bg-red-50 @enderror">
-                                <option value="">— pilih divisi —</option>
+                                <option value="">· pilih divisi ·</option>
                                 @foreach($categories as $c)<option value="{{ $c['id'] }}">{{ $c['name'] }}</option>@endforeach
                             </select>
                             @error('cCategory') <p class="mt-1.5 text-sm font-semibold text-red-600">{{ $message }}</p> @enderror
@@ -391,7 +391,7 @@
                         @if($hasShelf)
                             <div class="flex items-center gap-2 px-4 py-2 rounded-xl border-2 border-ice-300 bg-white">
                                 <span class="text-xs font-extrabold text-gray-500">Umur simpan</span>
-                                <input type="number" step="1" min="1" wire:model="cShelf" placeholder="—"
+                                <input type="number" step="1" min="1" wire:model="cShelf" placeholder="·"
                                        class="mt-num w-16 px-2 py-1.5 text-sm font-bold tabular-nums border border-ice-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500/25">
                                 <span class="text-xs font-bold text-gray-400">hari</span>
                             </div>
@@ -440,7 +440,7 @@
                         <div>
                             <label class="block text-sm font-extrabold text-brand-950 mb-1.5">Divisi Produksi <span class="text-red-500">*</span></label>
                             <select wire:model="eCategory" class="mt-select w-full pl-4 pr-10 py-3 text-base border border-ice-300 rounded-xl bg-white cursor-pointer">
-                                <option value="">— pilih divisi —</option>
+                                <option value="">· pilih divisi ·</option>
                                 @foreach($categories as $c)<option value="{{ $c['id'] }}">{{ $c['name'] }}</option>@endforeach
                             </select>
                             @error('eCategory') <p class="mt-1.5 text-sm font-semibold text-red-600">{{ $message }}</p> @enderror
@@ -499,7 +499,7 @@
                         @if($hasShelf)
                             <div class="flex items-center gap-2 px-4 py-2 rounded-xl border-2 border-ice-300 bg-white">
                                 <span class="text-xs font-extrabold text-gray-500">Umur simpan</span>
-                                <input type="number" step="1" min="1" wire:model="eShelf" placeholder="—"
+                                <input type="number" step="1" min="1" wire:model="eShelf" placeholder="·"
                                        class="mt-num w-16 px-2 py-1.5 text-sm font-bold tabular-nums border border-ice-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500/25">
                                 <span class="text-xs font-bold text-gray-400">hari</span>
                             </div>
@@ -623,7 +623,7 @@
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                         @foreach([
                             ['Batas Minimum', $detail['no_rop'] ? 'belum diatur' : number_format($detail['min'], 2)],
-                            ['Stok Maksimum', $detail['max'] > 0 ? number_format($detail['max'], 2) : '—'],
+                            ['Stok Maksimum', $detail['max'] > 0 ? number_format($detail['max'], 2) : '·'],
                             ['Lead Time', $detail['lead'] . ' hari'],
                             ['Nilai Stok', 'Rp ' . number_format($detail['value'], 0, ',', '.')],
                         ] as $k)
@@ -639,7 +639,7 @@
                         <div class="flex justify-between gap-3"><span class="text-gray-500">Harga satuan</span><span class="font-bold tabular-nums">{{ $detail['no_price'] ? 'belum diisi' : 'Rp ' . number_format($detail['price'], 0, ',', '.') . ' / ' . $detail['unit'] }}</span></div>
                         <div class="flex justify-between gap-3"><span class="text-gray-500">Pemakaian 30 hari</span><span class="font-bold tabular-nums">{{ number_format($detail['used30'], 2) }} {{ $detail['unit'] }}</span></div>
                         <div class="flex justify-between gap-3"><span class="text-gray-500">Rata-rata per hari</span><span class="font-bold tabular-nums">{{ $detail['avg'] === null ? 'belum ada data' : number_format($detail['avg'], 2) }}</span></div>
-                        <div class="flex justify-between gap-3"><span class="text-gray-500">Ketahanan stok</span><span class="font-extrabold tabular-nums {{ $detail['cover'] !== null && $detail['cover'] <= $detail['lead'] ? 'text-red-600' : '' }}">{{ $detail['cover'] === null ? '—' : $detail['cover'] . ' hari' }}</span></div>
+                        <div class="flex justify-between gap-3"><span class="text-gray-500">Ketahanan stok</span><span class="font-extrabold tabular-nums {{ $detail['cover'] !== null && $detail['cover'] <= $detail['lead'] ? 'text-red-600' : '' }}">{{ $detail['cover'] === null ? '·' : $detail['cover'] . ' hari' }}</span></div>
                         <div class="flex justify-between gap-3 pt-2 border-t border-ice-100"><span class="text-gray-500">Saran jumlah beli</span><span class="font-extrabold text-brand-700 tabular-nums">{{ number_format($detail['suggest'], 2) }} {{ $detail['unit'] }}</span></div>
                         <div class="flex justify-between gap-3"><span class="text-gray-500">Estimasi biaya</span><span class="font-extrabold text-brand-950 tabular-nums">Rp {{ number_format($detail['suggest_cost'], 0, ',', '.') }}</span></div>
                         <div class="flex justify-between gap-3"><span class="text-gray-500">Batch FIFO / umur simpan</span><span class="font-bold">{{ $detail['batch'] ? 'Ya' : 'Tidak' }}{{ $detail['shelf'] ? ' · ' . $detail['shelf'] . ' hari' : '' }}</span></div>

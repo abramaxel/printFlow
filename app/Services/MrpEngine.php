@@ -20,7 +20,7 @@ class MrpEngine
 
     /**
      * UC-10/UC-11: ledakan BOM per item pesanan memakai Persamaan 2.1.
-     * Menggantikan method yang hilang (temuan T3-01) — penyebab fatal reservasi.
+     * Menggantikan method yang hilang (temuan T3-01) · penyebab fatal reservasi.
      *
      * BOM hilang = TANDAI (warning BOM_MISSING), bukan tolak pesanan (PR-02).
      * Hasil diagregasi per material; nilai sebelum & sesudah pembulatan disimpan.
@@ -108,7 +108,7 @@ class MrpEngine
     }
 
     // ============================================================
-    // UC-16: PENERIMAAN — periksa dulu, baru stok bertambah
+    // UC-16: PENERIMAAN · periksa dulu, baru stok bertambah
     // ============================================================
 
     /**
@@ -133,7 +133,7 @@ class MrpEngine
             $expiry      = $opts['expiry_date'] ?? null;
             $key         = $opts['idempotency_key'] ?? null;
 
-            // (1) PEMERIKSAAN — sebelum stok disentuh
+            // (1) PEMERIKSAAN · sebelum stok disentuh
             if (!$D::isPos($recv))  throw new \InvalidArgumentException('Jumlah diterima harus lebih dari nol.');
             if ($D::isNeg($acc))    throw new \InvalidArgumentException('Diterima baik tidak boleh negatif.');
             if ($D::isNeg($cost))   throw new \InvalidArgumentException('Harga satuan tidak boleh negatif.');
@@ -307,7 +307,7 @@ class MrpEngine
     }
 
     // ============================================================
-    // UC-15: AMBIL BAHAN — potong FIFO, batas N + Rb, idempoten
+    // UC-15: AMBIL BAHAN · potong FIFO, batas N + Rb, idempoten
     // ============================================================
 
     /**
@@ -352,7 +352,7 @@ class MrpEngine
                 );
             }
 
-            // (3) FIFO waktu nyata — hanya batch layak pakai (I7: kedaluwarsa & blokir dilewati)
+            // (3) FIFO waktu nyata · hanya batch layak pakai (I7: kedaluwarsa & blokir dilewati)
             $plan = MaterialBatch::where('material_id', $materialId)->usable()->fifo()->lockForUpdate()->get();
 
             if ($forceBatchId !== null) {
@@ -892,7 +892,7 @@ class MrpEngine
     }
 
     // ============================================================
-    // UC-11: RESERVASI — all-or-nothing per batch, batas U, idempoten
+    // UC-11: RESERVASI · all-or-nothing per batch, batas U, idempoten
     // ============================================================
 
     public function reserveOrderStock(\App\Models\Order $order): array
@@ -938,6 +938,11 @@ class MrpEngine
     public function reserveBatch(\App\Models\ProductionBatch $batch, ?\Carbon\Carbon $priorityAt = null): bool
     {
         $D = \App\Support\Decimal::class;
+
+        // Batch yang sudah melewati tahap reservasi tidak boleh diikat ulang.
+        if (in_array($batch->status, ['in_progress', 'in_production', 'done', 'delivered', 'selesai_parsial', 'cancelled'], true)) {
+            return false;
+        }
         $reqs = $batch->requirements()->orderBy('material_id')->get();
         if ($reqs->isEmpty()) return false;
 

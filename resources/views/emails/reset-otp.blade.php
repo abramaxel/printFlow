@@ -33,7 +33,7 @@
                         <tr><td style="background:#fff7ed;border-left:4px solid #f59e0b;border-radius:10px;padding:14px 16px;">
                             <p style="margin:0;color:#92400e;font-size:12.5px;line-height:1.6;">
                                 <strong>Jangan bagikan kode ini.</strong> Tim {{ $brand }} tidak pernah meminta kode OTP melalui telepon, chat, atau email.
-                                Bila Anda tidak merasa meminta, abaikan pesan ini — kata sandi Anda tetap aman.
+                                Bila Anda tidak merasa meminta, abaikan pesan ini · kata sandi Anda tetap aman.
                             </p>
                         </td></tr>
                     </table>

@@ -29,7 +29,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
-    <title>Bayar {{ $invoiceNumber }} — {{ $shop['shop_name'] }}</title>
+    <title>Bayar {{ $invoiceNumber }} · {{ $shop['shop_name'] }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
         .pl-dots{background-image:radial-gradient(rgba(10,63,51,.08) 1px,transparent 1px);background-size:20px 20px}
@@ -146,10 +146,10 @@
                 <div class="flex items-start gap-3">
                     <span class="shrink-0 w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center pl-live">{!! $lic('clock','w-5 h-5') !!}</span>
                     <div class="min-w-0">
-                        <p class="text-sm font-extrabold text-amber-900">Bukti Diterima — Menunggu Verifikasi</p>
+                        <p class="text-sm font-extrabold text-amber-900">Bukti Diterima · Menunggu Verifikasi</p>
                         <p class="text-[12px] text-amber-800 mt-0.5">
                             Rp {{ number_format($numbers['pending'],0,',','.') }} sedang diperiksa admin (maks. 1×24 jam kerja).
-                            <b>Formulir ditutup</b> — Anda tidak perlu mengirim ulang.
+                            <b>Formulir ditutup</b> · Anda tidak perlu mengirim ulang.
                         </p>
                         @if($lastPending)
                             <p class="text-[11px] text-amber-700 mt-1 tabular-nums">Dikirim {{ $lastPending['created'] }}</p>
@@ -195,7 +195,7 @@
 
                 <p class="mt-3 text-[11px] text-gray-500 leading-snug">{{ $channel['hint'] }}</p>
                 @if($channel['fallback'])
-                    <p class="mt-1.5 text-[11px] font-bold text-amber-600">Kanal pilihan admin belum siap — gunakan transfer bank ini.</p>
+                    <p class="mt-1.5 text-[11px] font-bold text-amber-600">Kanal pilihan admin belum siap · gunakan transfer bank ini.</p>
                 @endif
             </div>
 

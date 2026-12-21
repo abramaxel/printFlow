@@ -64,7 +64,7 @@ class MaterialBatch extends Model
         return $query->usable();
     }
 
-    /** Akan kedaluwarsa dalam jendela parameter — TIDAK termasuk yang sudah lewat. */
+    /** Akan kedaluwarsa dalam jendela parameter · TIDAK termasuk yang sudah lewat. */
     public function scopeExpiringSoon($query, ?int $days = null)
     {
         $days = $days ?? SystemParameter::int('expiry_warning_days', 30);

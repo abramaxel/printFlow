@@ -210,4 +210,24 @@ class Orders extends Component
             default           => 'box',
         };
     }
+
+    /** Progres pengiriman untuk lencana Daftar Pesanan. Baca-saja. */
+    public function deliveryProgress(int $orderId): array
+    {
+        static $cache = [];
+        if (isset($cache[$orderId])) return $cache[$orderId];
+
+        $batchIds = \App\Models\ProductionBatch::whereHas('orderItem', fn ($q) => $q->where('order_id', $orderId))
+            ->where('status', '!=', 'cancelled')->pluck('id');
+
+        $total = (float) \App\Models\ProductionBatch::whereIn('id', $batchIds)->sum('quantity');
+        $sent  = (float) \App\Models\OrderDelivery::whereIn('production_batch_id', $batchIds)->sum('delivered_quantity');
+
+        return $cache[$orderId] = [
+            'total'   => $total,
+            'sent'    => $sent,
+            'partial' => $sent > 0 && $sent < $total,
+            'done'    => $total > 0 && $sent >= $total,
+        ];
+    }
 }

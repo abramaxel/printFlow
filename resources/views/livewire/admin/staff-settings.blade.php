@@ -250,7 +250,7 @@
                                     <span wire:loading wire:target="avatar">Mengunggah…</span>
                                 </button>
                                 @if($currentAvatar)
-                                    <button type="button" wire:click="removeAvatar" wire:confirm="Hapus foto profil dan kembali ke inisial nama?"
+                                    <button type="button" x-on:click="swalConfirm($el.dataset.msg, 'removeAvatar', [], $wire)" data-msg="Hapus foto profil dan kembali ke inisial nama?"
                                             class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-red-50 border border-red-200 text-sm font-bold text-red-600 hover:bg-red-100 transition-colors">
                                         {!! $aic('trash', 'w-4 h-4') !!} Hapus
                                     </button>
@@ -380,7 +380,7 @@
                 <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-gray-400">Praktik Aman</p>
                 <div class="mt-3 space-y-2.5">
                     @foreach([
-                        'Jangan bagikan kata sandi ke rekan kerja — setiap orang punya akun sendiri agar jejak audit sahih.',
+                        'Jangan bagikan kata sandi ke rekan kerja · setiap orang punya akun sendiri agar jejak audit sahih.',
                         'Ganti kata sandi bila perangkat dipakai bersama atau setelah shift berakhir.',
                         'Selalu keluar dari akun saat meninggalkan komputer toko.',
                     ] as $tip)

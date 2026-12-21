@@ -19,7 +19,7 @@ class VerifyEmailOtpMail extends Mailable
     public function envelope(): Envelope
     {
         $brand = (string) config('app.brand.name', config('app.name', 'FC Murni Jaya'));
-        return new Envelope(subject: 'Kode Verifikasi Pendaftaran — ' . $brand);
+        return new Envelope(subject: 'Kode Verifikasi Pendaftaran · ' . $brand);
     }
 
     public function content(): Content

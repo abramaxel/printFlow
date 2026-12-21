@@ -136,7 +136,7 @@
                         <span class="inline-flex w-10 h-10 rounded-xl bg-white/15 text-signal-300 items-center justify-center">{!! $oic('tag', 'w-5 h-5') !!}</span>
                         <p class="mt-3 text-base font-extrabold">Per Divisi</p>
                         <select wire:model="startCategory" class="op-select mt-2 w-full pl-3 pr-9 py-2 text-sm font-bold rounded-xl bg-white/10 border border-white/20 text-white focus:outline-none focus:ring-2 focus:ring-signal-400/50 cursor-pointer">
-                            <option value="" class="text-brand-950">— pilih divisi —</option>
+                            <option value="" class="text-brand-950">· pilih divisi ·</option>
                             @foreach($categories as $c)
                                 <option value="{{ $c['id'] }}" class="text-brand-950">{{ $c['name'] }}</option>
                             @endforeach
@@ -185,7 +185,7 @@
                             @foreach(['all' => 'Semua', 'uncounted' => 'Belum dihitung', 'variance' => 'Ada selisih', 'match' => 'Cocok'] as $k => $l)
                                 <button type="button" wire:click="setRowFilter('{{ $k }}')" class="px-3.5 py-1.5 rounded-full text-xs font-extrabold transition-all {{ $rowFilter === $k ? 'bg-brand-600 text-signal-300 shadow-sm' : 'bg-white border border-ice-300 text-brand-800 hover:bg-ice-100' }}">{{ $l }}</button>
                             @endforeach
-                            <button type="button" wire:click="fillAllMatch" wire:confirm="Isi semua baris yang masih kosong dengan angka stok sistem?" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-signal-100 border border-signal-300 text-signal-700 text-xs font-extrabold hover:bg-signal-200 transition-colors">{!! $oic('equal', 'w-3.5 h-3.5') !!} Samakan sisa</button>
+                            <button type="button" x-on:click="swalConfirm($el.dataset.msg, 'fillAllMatch', [], $wire)" data-msg="Isi semua baris yang masih kosong dengan angka stok sistem?" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-signal-100 border border-signal-300 text-signal-700 text-xs font-extrabold hover:bg-signal-200 transition-colors">{!! $oic('equal', 'w-3.5 h-3.5') !!} Samakan sisa</button>
                         </div>
                     </div>
 
@@ -226,13 +226,13 @@
                                             <td class="px-3 py-3 text-right">
                                                 <p class="text-base font-extrabold tabular-nums leading-none"
                                                    :class="v === null ? 'text-gray-300' : (v > 0 ? 'text-sky-600' : (v < 0 ? 'text-red-600' : 'text-signal-600'))"
-                                                   x-text="v === null ? '—' : (v > 0 ? '+' : '') + v.toFixed(2)">{{ $r['counted'] ? ($r['variance_qty'] > 0 ? '+' : '') . number_format($r['variance_qty'], 2) : '—' }}</p>
+                                                   x-text="v === null ? '·' : (v > 0 ? '+' : '') + v.toFixed(2)">{{ $r['counted'] ? ($r['variance_qty'] > 0 ? '+' : '') . number_format($r['variance_qty'], 2) : '·' }}</p>
                                                 <p class="text-[10px] font-bold tabular-nums mt-0.5 {{ $r['variance_value'] < 0 ? 'text-red-500' : ($r['variance_value'] > 0 ? 'text-sky-600' : 'text-gray-400') }}">Rp {{ number_format($r['variance_value'], 0, ',', '.') }}</p>
                                             </td>
                                             <td class="px-3 py-3">
                                                 <select wire:model.live="items.{{ $r['index'] }}.reason"
                                                         class="op-select w-full min-w-[11rem] pl-3 pr-8 py-2 text-xs font-bold border rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 cursor-pointer {{ $r['counted'] && $r['variance_qty'] != 0 && !$r['reason'] ? 'border-red-400 bg-red-50 text-red-700' : 'border-ice-300 text-brand-800' }}">
-                                                    <option value="">{{ $r['counted'] && $r['variance_qty'] != 0 ? '— wajib pilih alasan —' : 'tidak ada selisih' }}</option>
+                                                    <option value="">{{ $r['counted'] && $r['variance_qty'] != 0 ? '· wajib pilih alasan ·' : 'tidak ada selisih' }}</option>
                                                     @foreach($reasons as $k => $l)
                                                         <option value="{{ $k }}">{{ $l }}</option>
                                                     @endforeach
@@ -313,7 +313,7 @@
 
                         <div class="mt-4 rounded-xl px-3.5 py-2.5 text-xs font-bold {{ $totals['ready'] ? 'bg-signal-400 text-brand-950' : 'bg-amber-500/25 border border-amber-300/30 text-amber-100' }}">
                             {!! $oic($totals['ready'] ? 'check' : 'alert', 'w-3.5 h-3.5 inline mr-1') !!}
-                            {{ $totals['ready'] ? 'Siap diposting — semua baris lengkap.' : ($totals['missing_reason'] > 0 ? $totals['missing_reason'] . ' selisih belum punya alasan.' : 'Lengkapi hitungan fisik semua baris.') }}
+                            {{ $totals['ready'] ? 'Siap diposting · semua baris lengkap.' : ($totals['missing_reason'] > 0 ? $totals['missing_reason'] . ' selisih belum punya alasan.' : 'Lengkapi hitungan fisik semua baris.') }}
                         </div>
 
                         <div class="mt-5">
@@ -323,8 +323,7 @@
                             <button type="button" wire:click="saveNotes" class="mt-2 w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-bold hover:bg-white/20 transition-colors">Simpan catatan</button>
                         </div>
 
-                        <button type="button" wire:click="post" @disabled(!$totals['ready'])
-                                wire:confirm="Posting opname ini? Stok sistem akan diubah sesuai hitungan fisik dan koreksi tercatat permanen di audit trail."
+                        <button type="button" x-on:click="swalConfirm($el.dataset.msg, 'post', [], $wire)" @disabled(!$totals['ready']) data-msg="Posting opname ini? Stok sistem akan diubah sesuai hitungan fisik dan koreksi tercatat permanen di audit trail."
                                 class="mt-5 w-full inline-flex items-center justify-center gap-2 px-5 py-4 rounded-2xl bg-signal-400 text-brand-950 text-base font-extrabold hover:bg-signal-500 shadow-md shadow-signal-400/25 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                                 wire:loading.attr="disabled" wire:target="post">
                             <span wire:loading.remove wire:target="post" class="inline-flex items-center gap-2">{!! $oic('lock', 'w-5 h-5') !!} Posting Penyesuaian</span>
@@ -333,7 +332,7 @@
 
                         <div class="mt-2.5 flex gap-2">
                             <button type="button" wire:click="closeWorkspace" class="flex-1 px-3 py-2.5 rounded-xl bg-white/10 border border-white/15 text-xs font-bold hover:bg-white/20 transition-colors">Tutup lembar</button>
-                            <button type="button" wire:click="cancelSession" wire:confirm="Batalkan lembar opname ini? Stok tidak akan diubah." class="flex-1 px-3 py-2.5 rounded-xl bg-red-500/20 border border-red-300/30 text-xs font-bold text-red-100 hover:bg-red-500/30 transition-colors">Batalkan</button>
+                            <button type="button" x-on:click="swalConfirm($el.dataset.msg, 'cancelSession', [], $wire)" data-msg="Batalkan lembar opname ini? Stok tidak akan diubah." class="flex-1 px-3 py-2.5 rounded-xl bg-red-500/20 border border-red-300/30 text-xs font-bold text-red-100 hover:bg-red-500/30 transition-colors">Batalkan</button>
                         </div>
 
                         <p class="mt-4 text-[11px] text-emerald-100/55">Draft tersimpan otomatis setiap kali Anda mengisi angka atau alasan. Aman ditinggal dan dilanjutkan nanti.</p>
@@ -383,7 +382,7 @@
                                     <button type="button" wire:click="reopenSession({{ $h['id'] }})" title="Jadikan draft lagi" class="w-9 h-9 flex items-center justify-center rounded-xl bg-ice-100 text-brand-700 hover:bg-ice-200 transition-colors">{!! $oic('undo', 'w-4 h-4') !!}</button>
                                 @endif
                                 @if(in_array($h['status'], ['draft', 'cancelled']))
-                                    <button type="button" wire:click="deleteSession({{ $h['id'] }})" wire:confirm="Hapus permanen lembar ini?" title="Hapus" class="w-9 h-9 flex items-center justify-center rounded-xl bg-red-50 text-red-600 hover:bg-red-100 transition-colors">{!! $oic('trash', 'w-4 h-4') !!}</button>
+                                    <button type="button" x-on:click="swalConfirm($el.dataset.msg, 'deleteSession', [{{ $h['id'] }}], $wire)" data-msg="Hapus permanen lembar ini?" title="Hapus" class="w-9 h-9 flex items-center justify-center rounded-xl bg-red-50 text-red-600 hover:bg-red-100 transition-colors">{!! $oic('trash', 'w-4 h-4') !!}</button>
                                 @endif
                             </div>
                         </div>
@@ -435,12 +434,12 @@
                                                 @if($d['notes'])<p class="text-[11px] text-gray-500">{{ $d['notes'] }}</p>@endif
                                             </td>
                                             <td class="px-3 py-2.5 text-right text-sm font-bold text-brand-900 tabular-nums">{{ number_format($d['system'], 2) }}</td>
-                                            <td class="px-3 py-2.5 text-right text-sm font-bold text-brand-950 tabular-nums">{{ $d['physical'] === null ? '—' : number_format($d['physical'], 2) }}</td>
+                                            <td class="px-3 py-2.5 text-right text-sm font-bold text-brand-950 tabular-nums">{{ $d['physical'] === null ? '·' : number_format($d['physical'], 2) }}</td>
                                             <td class="px-3 py-2.5 text-right">
                                                 <p class="text-sm font-extrabold tabular-nums {{ $d['variance'] > 0 ? 'text-sky-600' : ($d['variance'] < 0 ? 'text-red-600' : 'text-signal-600') }}">{{ $d['variance'] > 0 ? '+' : '' }}{{ number_format($d['variance'], 2) }}</p>
                                                 <p class="text-[10px] text-gray-400 tabular-nums">Rp {{ number_format($d['value'], 0, ',', '.') }}</p>
                                             </td>
-                                            <td class="px-4 py-2.5 text-xs text-gray-600">{{ $d['reason'] ?? '—' }}</td>
+                                            <td class="px-4 py-2.5 text-xs text-gray-600">{{ $d['reason'] ?? '·' }}</td>
                                         </tr>
                                     @endforeach
                                 </tbody>

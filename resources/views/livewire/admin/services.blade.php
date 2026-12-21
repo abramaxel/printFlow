@@ -91,7 +91,7 @@
                     </span>
                 </div>
                 <h1 class="mt-3 text-2xl sm:text-3xl font-extrabold tracking-tight">Kelola Layanan Cetak</h1>
-                <p class="mt-2 text-base text-emerald-100/75 max-w-2xl">Harga jasa per m² untuk setiap layanan. Layanan tanpa BOM tidak dapat dihitung kebutuhan bahannya oleh MRP — lengkapi resepnya.</p>
+                <p class="mt-2 text-base text-emerald-100/75 max-w-2xl">Harga jasa per m² untuk setiap layanan. Layanan tanpa BOM tidak dapat dihitung kebutuhan bahannya oleh MRP · lengkapi resepnya.</p>
 
                 <div class="mt-4 flex flex-wrap items-end gap-x-8 gap-y-3">
                     <div>
@@ -101,7 +101,7 @@
                     <div>
                         <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-100/55">Rata-rata Jasa</p>
                         <p class="text-xl font-extrabold tabular-nums leading-none mt-1">Rp {{ number_format($stats['avg_price'], 0, ',', '.') }}</p>
-                        <p class="text-[11px] text-emerald-100/50 mt-0.5 tabular-nums">Rp {{ number_format($stats['min_price'], 0, ',', '.') }} – {{ number_format($stats['max_price'], 0, ',', '.') }}</p>
+                        <p class="text-[11px] text-emerald-100/50 mt-0.5 tabular-nums">Rp {{ number_format($stats['min_price'], 0, ',', '.') }} - {{ number_format($stats['max_price'], 0, ',', '.') }}</p>
                     </div>
                     <div class="min-w-[10rem]">
                         <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-100/55">Cakupan BOM</p>
@@ -385,7 +385,7 @@
                         <div>
                             <label class="block text-sm font-extrabold text-brand-950 mb-1.5">Divisi Produksi <span class="text-red-500">*</span></label>
                             <select wire:model="cCategory" class="sv-select w-full pl-4 pr-10 py-3 text-base border border-ice-300 rounded-xl bg-white cursor-pointer @error('cCategory') border-red-400 bg-red-50 @enderror">
-                                <option value="">— pilih divisi —</option>
+                                <option value="">· pilih divisi ·</option>
                                 @foreach($categories as $c)<option value="{{ $c['id'] }}">{{ $c['name'] }}</option>@endforeach
                             </select>
                             @error('cCategory') <p class="mt-1.5 text-sm font-semibold text-red-600">{{ $message }}</p> @enderror
@@ -410,7 +410,7 @@
                     @if($hasActive)
                         <label class="inline-flex items-center gap-3 px-4 py-3 rounded-xl border-2 cursor-pointer transition-colors {{ $cActive ? 'border-signal-400 bg-signal-100/50' : 'border-ice-300 bg-white' }}">
                             <input type="checkbox" wire:model="cActive" class="w-5 h-5 rounded border-ice-400 text-signal-500 focus:ring-signal-400 cursor-pointer">
-                            <span class="text-sm font-extrabold {{ $cActive ? 'text-signal-700' : 'text-gray-500' }}">{{ $cActive ? 'Langsung aktif — bisa dipilih saat membuat pesanan' : 'Simpan nonaktif dulu' }}</span>
+                            <span class="text-sm font-extrabold {{ $cActive ? 'text-signal-700' : 'text-gray-500' }}">{{ $cActive ? 'Langsung aktif · bisa dipilih saat membuat pesanan' : 'Simpan nonaktif dulu' }}</span>
                         </label>
                     @endif
                     <div class="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 flex items-start gap-2.5">
@@ -453,7 +453,7 @@
                         <div>
                             <label class="block text-sm font-extrabold text-brand-950 mb-1.5">Divisi Produksi <span class="text-red-500">*</span></label>
                             <select wire:model="eCategory" class="sv-select w-full pl-4 pr-10 py-3 text-base border border-ice-300 rounded-xl bg-white cursor-pointer @error('eCategory') border-red-400 bg-red-50 @enderror">
-                                <option value="">— pilih divisi —</option>
+                                <option value="">· pilih divisi ·</option>
                                 @foreach($categories as $c)<option value="{{ $c['id'] }}">{{ $c['name'] }}</option>@endforeach
                             </select>
                             @error('eCategory') <p class="mt-1.5 text-sm font-semibold text-red-600">{{ $message }}</p> @enderror
@@ -478,7 +478,7 @@
                     @if($hasActive)
                         <label class="inline-flex items-center gap-3 px-4 py-3 rounded-xl border-2 cursor-pointer transition-colors {{ $eActive ? 'border-signal-400 bg-signal-100/50' : 'border-ice-300 bg-white' }}">
                             <input type="checkbox" wire:model="eActive" class="w-5 h-5 rounded border-ice-400 text-signal-500 focus:ring-signal-400 cursor-pointer">
-                            <span class="text-sm font-extrabold {{ $eActive ? 'text-signal-700' : 'text-gray-500' }}">{{ $eActive ? 'Aktif — muncul di pilihan pesanan' : 'Nonaktif — disembunyikan dari pesanan baru' }}</span>
+                            <span class="text-sm font-extrabold {{ $eActive ? 'text-signal-700' : 'text-gray-500' }}">{{ $eActive ? 'Aktif · muncul di pilihan pesanan' : 'Nonaktif · disembunyikan dari pesanan baru' }}</span>
                         </label>
                     @endif
                     <div class="flex flex-wrap gap-2.5">
@@ -516,7 +516,7 @@
                     @if($deleteTarget['refs'] > 0)
                         <div class="rounded-xl bg-red-50 border border-red-200 px-4 py-3 flex items-start gap-2.5">
                             <span class="shrink-0 text-red-600 mt-0.5">{!! $vic('shield', 'w-4 h-4') !!}</span>
-                            <p class="text-sm text-red-800">Layanan ini tercatat pada <b>{{ $deleteTarget['refs'] }} baris pesanan</b>. Menghapusnya akan merusak riwayat transaksi dan laporan. Gunakan <b>nonaktifkan</b> — layanan hilang dari pilihan baru, riwayat tetap sahih.</p>
+                            <p class="text-sm text-red-800">Layanan ini tercatat pada <b>{{ $deleteTarget['refs'] }} baris pesanan</b>. Menghapusnya akan merusak riwayat transaksi dan laporan. Gunakan <b>nonaktifkan</b> · layanan hilang dari pilihan baru, riwayat tetap sahih.</p>
                         </div>
                         <div class="flex flex-wrap gap-2.5">
                             @if($hasActive)
@@ -705,7 +705,7 @@
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                         @foreach([
                             ['Jasa /m²', 'Rp ' . number_format($detail['price'], 0, ',', '.')],
-                            ['Bahan /m²', $detail['has_bom'] ? 'Rp ' . number_format($detail['bom_cost'], 0, ',', '.') : '—'],
+                            ['Bahan /m²', $detail['has_bom'] ? 'Rp ' . number_format($detail['bom_cost'], 0, ',', '.') : '·'],
                             ['Pesanan', $detail['orders']],
                             ['Omzet', 'Rp ' . number_format($detail['revenue'], 0, ',', '.')],
                         ] as $k)
@@ -800,7 +800,7 @@
                                 </table>
                             </div>
                         @endif
-                        {!! count($detail['bom_items']) ? '' : $empty('Layanan ini belum punya resep bahan — MRP tidak dapat menghitung kebutuhannya.') !!}
+                        {!! count($detail['bom_items']) ? '' : $empty('Layanan ini belum punya resep bahan · MRP tidak dapat menghitung kebutuhannya.') !!}
                     </div>
 
                     {{-- UKURAN & PESANAN --}}
@@ -822,7 +822,7 @@
                             <div class="flex justify-between gap-3"><span class="text-gray-500">Slug</span><code class="font-mono text-xs font-bold">{{ $detail['slug'] }}</code></div>
                             <div class="flex justify-between gap-3"><span class="text-gray-500">Total luas terjual</span><span class="font-bold tabular-nums">{{ number_format($detail['area'], 2) }} m²</span></div>
                             <div class="flex justify-between gap-3"><span class="text-gray-500">Rasio bahan / jasa</span><span class="font-bold tabular-nums {{ $detail['material_ratio'] > 100 ? 'text-amber-600' : '' }}">{{ $detail['material_ratio'] }}%</span></div>
-                            <div class="flex justify-between gap-3"><span class="text-gray-500">Dibuat</span><span class="font-bold tabular-nums">{{ $detail['created'] ?? '—' }}</span></div>
+                            <div class="flex justify-between gap-3"><span class="text-gray-500">Dibuat</span><span class="font-bold tabular-nums">{{ $detail['created'] ?? '·' }}</span></div>
                         </div>
                     </div>
 

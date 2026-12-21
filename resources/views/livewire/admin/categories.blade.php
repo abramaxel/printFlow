@@ -77,7 +77,7 @@
                     <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-signal-400 text-brand-950 text-[11px] font-extrabold uppercase tracking-wider">{!! $kic('bolt', 'w-3.5 h-3.5') !!} Induk Semua Modul</span>
                 </div>
                 <h1 class="mt-3 text-2xl sm:text-3xl font-extrabold tracking-tight">Manajemen Divisi Produksi</h1>
-                <p class="mt-2 text-base text-emerald-100/75 max-w-2xl">Divisi adalah pengelompokan tertinggi. Layanan, bahan baku, dan ukuran semuanya terikat ke divisi — perubahan di sini memengaruhi seluruh alur pesanan dan MRP.</p>
+                <p class="mt-2 text-base text-emerald-100/75 max-w-2xl">Divisi adalah pengelompokan tertinggi. Layanan, bahan baku, dan ukuran semuanya terikat ke divisi · perubahan di sini memengaruhi seluruh alur pesanan dan MRP.</p>
 
                 <div class="mt-4 flex flex-wrap items-end gap-x-8 gap-y-3">
                     <div>
@@ -231,7 +231,7 @@
                                     </div>
                                     <div class="rounded-xl bg-ice-50 border border-ice-200 px-3 py-2">
                                         <p class="text-[9px] font-bold uppercase tracking-wider text-gray-400 inline-flex items-center gap-1">{!! $kic('ruler', 'w-3 h-3') !!} Ukuran</p>
-                                        <p class="text-lg font-extrabold text-brand-950 tabular-nums leading-tight">{{ $hasSizeCat ? $r['sizes'] : '—' }}</p>
+                                        <p class="text-lg font-extrabold text-brand-950 tabular-nums leading-tight">{{ $hasSizeCat ? $r['sizes'] : '·' }}</p>
                                     </div>
                                     <div class="rounded-xl bg-brand-50 border border-brand-200 px-3 py-2">
                                         <p class="text-[9px] font-bold uppercase tracking-wider text-brand-600">Nilai Bahan</p>
@@ -296,7 +296,7 @@
                     @if($hasActive)
                         <label class="inline-flex items-center gap-3 px-4 py-3 rounded-xl border-2 cursor-pointer transition-colors {{ $eActive ? 'border-signal-400 bg-signal-100/50' : 'border-ice-300 bg-white' }}">
                             <input type="checkbox" wire:model="eActive" class="w-5 h-5 rounded border-ice-400 text-signal-500 focus:ring-signal-400 cursor-pointer">
-                            <span class="text-sm font-extrabold {{ $eActive ? 'text-signal-700' : 'text-gray-500' }}">{{ $eActive ? 'Divisi aktif — bisa dipilih saat membuat pesanan' : 'Nonaktif — disembunyikan dari pilihan baru' }}</span>
+                            <span class="text-sm font-extrabold {{ $eActive ? 'text-signal-700' : 'text-gray-500' }}">{{ $eActive ? 'Divisi aktif · bisa dipilih saat membuat pesanan' : 'Nonaktif · disembunyikan dari pilihan baru' }}</span>
                         </label>
                     @endif
                     <div class="flex flex-wrap gap-2.5 pt-1">
@@ -330,12 +330,12 @@
                     @if($deleteTarget['total'] > 0)
                         <div class="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 flex items-start gap-2.5">
                             <span class="shrink-0 text-amber-700 mt-0.5">{!! $kic('move', 'w-4 h-4') !!}</span>
-                            <p class="text-sm text-amber-800">Divisi ini masih dipakai <b>{{ $deleteTarget['total'] }} data</b>. Pilih divisi tujuan agar seluruh layanan, bahan, dan ukuran dipindahkan lebih dulu — tidak ada data yang hilang.</p>
+                            <p class="text-sm text-amber-800">Divisi ini masih dipakai <b>{{ $deleteTarget['total'] }} data</b>. Pilih divisi tujuan agar seluruh layanan, bahan, dan ukuran dipindahkan lebih dulu · tidak ada data yang hilang.</p>
                         </div>
                         <div>
                             <label class="block text-sm font-extrabold text-brand-950 mb-1.5">Pindahkan semua isi ke (opsional)</label>
                             <select wire:model="moveTo" class="ct-select w-full pl-4 pr-10 py-3 text-base border border-ice-300 rounded-xl bg-white cursor-pointer @error('moveTo') border-red-400 bg-red-50 @enderror">
-                                <option value="">— pilih divisi tujuan —</option>
+                                <option value="">· pilih divisi tujuan ·</option>
                                 @foreach($moveOptions as $m)
                                     <option value="{{ $m['id'] }}">{{ $m['name'] }} ({{ $m['total'] }} data)</option>
                                 @endforeach
@@ -345,7 +345,7 @@
                     @else
                         <div class="rounded-xl bg-signal-100 border border-signal-300 px-4 py-3 flex items-start gap-2.5">
                             <span class="shrink-0 text-signal-700 mt-0.5">{!! $kic('check', 'w-4 h-4') !!}</span>
-                            <p class="text-sm text-brand-900">Divisi ini kosong — tidak ada layanan, bahan, atau ukuran yang terhubung. Tetap dinonaktifkan, bukan dihapus.</p>
+                            <p class="text-sm text-brand-900">Divisi ini kosong · tidak ada layanan, bahan, atau ukuran yang terhubung. Tetap dinonaktifkan, bukan dihapus.</p>
                         </div>
                     @endif
 
@@ -378,7 +378,7 @@
                     <div class="relative z-10 min-w-0">
                         <p class="text-[11px] font-bold uppercase tracking-[0.22em] text-signal-300">Rincian Divisi</p>
                         <h3 class="mt-1 text-xl font-extrabold text-white tracking-tight">{{ $detail['name'] }}</h3>
-                        <p class="mt-1 text-sm text-emerald-100/75 font-mono">{{ $detail['slug'] }} · dibuat {{ $detail['created'] ?? '—' }}</p>
+                        <p class="mt-1 text-sm text-emerald-100/75 font-mono">{{ $detail['slug'] }} · dibuat {{ $detail['created'] ?? '·' }}</p>
                     </div>
                     <button type="button" wire:click="closeDetail" class="relative z-10 shrink-0 w-9 h-9 flex items-center justify-center rounded-xl bg-white/10 text-white hover:bg-white/20 transition-colors">{!! $kic('x', 'w-5 h-5') !!}</button>
                 </div>
@@ -392,7 +392,7 @@
                     @endif
 
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        @foreach([['Layanan', $detail['services']], ['Bahan', $detail['materials']], ['Ukuran', $hasSizeCat ? $detail['sizes'] : '—'], ['Stok Bersih', number_format($detail['stock_net'], 2)]] as $k)
+                        @foreach([['Layanan', $detail['services']], ['Bahan', $detail['materials']], ['Ukuran', $hasSizeCat ? $detail['sizes'] : '·'], ['Stok Bersih', number_format($detail['stock_net'], 2)]] as $k)
                             <div class="rounded-2xl bg-white border border-ice-200 p-4">
                                 <p class="text-[10px] font-bold uppercase tracking-wider text-gray-400">{{ $k[0] }}</p>
                                 <p class="mt-1 text-xl font-extrabold text-brand-950 tabular-nums leading-tight">{{ $k[1] }}</p>

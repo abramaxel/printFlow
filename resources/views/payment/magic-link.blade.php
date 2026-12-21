@@ -12,7 +12,7 @@
     <div class="max-w-md mx-auto">
         <!-- Header -->
         <div class="text-center mb-6">
-            <h1 class="text-2xl font-bold text-gray-800">🖨️ PrintOrder</h1>
+            <h1 class="text-2xl font-bold text-gray-800">🖨️ Murni Jaya</h1>
             <p class="text-sm text-gray-500 mt-1">Invoice: {{ $invoice->order->invoice_number }}</p>
         </div>
 
@@ -152,7 +152,7 @@
             </div>
         @endif
 
-        <p class="text-center text-xs text-gray-400 mt-6">© 2026 PrintOrder. All rights reserved.</p>
+        <p class="text-center text-xs text-gray-400 mt-6">© 2026 Murni Jaya. All rights reserved.</p>
     </div>
 
 </body>

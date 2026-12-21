@@ -126,7 +126,7 @@
                 <p class="mt-2 text-base text-emerald-100/75 max-w-2xl">
                     Tinjau pengajuan bahan dari produksi &amp; MRP, lihat dampak ke stok, lalu setujui atau tolak dengan alasan.
                     @if(!$canApprove)
-                        <b class="text-amber-300">Role Anda hanya dapat melihat — persetujuan dipegang owner.</b>
+                        <b class="text-amber-300">Role Anda hanya dapat melihat · persetujuan dipegang owner.</b>
                     @endif
                 </p>
             </div>
@@ -201,7 +201,7 @@
                     </span>
                     <div class="min-w-0">
                         <p class="text-[11px] font-bold uppercase tracking-[0.22em] {{ count($pending) ? ($hasCritical ? 'text-red-100' : 'text-amber-200') : 'text-signal-300' }}">
-                            {{ count($pending) ? ($hasCritical ? 'Prioritas Tinggi — Perlu Keputusan' : 'Menunggu Keputusan Anda') : 'Tidak Ada Pengajuan Tertunda' }}
+                            {{ count($pending) ? ($hasCritical ? 'Prioritas Tinggi · Perlu Keputusan' : 'Menunggu Keputusan Anda') : 'Tidak Ada Pengajuan Tertunda' }}
                         </p>
                         <h2 class="mt-1 text-xl font-extrabold text-white tracking-tight">Antrian Persetujuan</h2>
                         <p class="text-sm {{ count($pending) ? 'text-red-50/85' : 'text-emerald-100/75' }}">
@@ -310,7 +310,7 @@
                             </div>
                             <div>
                                 <p class="text-[10px] font-bold uppercase tracking-wider {{ $lbl }}">Dibutuhkan</p>
-                                <p class="mt-0.5 text-lg font-extrabold tabular-nums {{ $p['risk'] ? ($dark ? 'text-amber-300' : 'text-red-600') : ($dark ? 'text-white' : 'text-brand-950') }}">{{ $p['needed'] ?? '—' }}</p>
+                                <p class="mt-0.5 text-lg font-extrabold tabular-nums {{ $p['risk'] ? ($dark ? 'text-amber-300' : 'text-red-600') : ($dark ? 'text-white' : 'text-brand-950') }}">{{ $p['needed'] ?? '·' }}</p>
                                 <p class="text-[10px] {{ $sub }}">lead {{ $p['lead'] }} hari{{ $p['risk'] ? ' • terlalu mepet' : '' }}</p>
                             </div>
                         </div>
@@ -333,8 +333,7 @@
                                         class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-extrabold transition-colors {{ $dark ? 'bg-white text-red-700 hover:bg-red-50' : 'bg-red-50 border border-red-300 text-red-600 hover:bg-red-100' }}">
                                     {!! $qic('x', 'w-4 h-4') !!} Tolak
                                 </button>
-                                <button type="button" wire:click="approve({{ $p['id'] }})"
-                                        wire:confirm="Setujui {{ $p['number'] }} — {{ number_format($p['qty'], 2) }} {{ $p['unit'] }} {{ $p['material'] }} (Rp {{ number_format($p['estimate'], 0, ',', '.') }})?"
+                                <button type="button" x-on:click="swalConfirm($el.dataset.msg, 'approve', [{{ $p['id'] }}], $wire)" data-msg="Setujui {{ $p['number'] }} · {{ number_format($p['qty'], 2) }} {{ $p['unit'] }} {{ $p['material'] }} (Rp {{ number_format($p['estimate'], 0, ',', '.') }})?"
                                         class="flex-1 min-w-[10rem] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-signal-400 text-brand-950 text-sm font-extrabold hover:bg-signal-500 shadow-md shadow-signal-400/25 transition-all disabled:opacity-60"
                                         wire:loading.attr="disabled" wire:target="approve({{ $p['id'] }})">
                                     <span wire:loading.remove wire:target="approve({{ $p['id'] }})" class="inline-flex items-center gap-2">{!! $qic('check', 'w-4 h-4') !!} Setujui</span>
@@ -402,7 +401,7 @@
         <div class="rounded-[2rem] bg-white border border-ice-200 shadow-sm overflow-hidden pq-rise">
             <div class="px-6 py-4 border-b border-ice-200 bg-ice-50 flex flex-wrap items-center justify-between gap-2">
                 <p class="text-sm text-gray-500">
-                    Menampilkan <b class="text-brand-950 tabular-nums">{{ $paginator->firstItem() ?? 0 }}–{{ $paginator->lastItem() ?? 0 }}</b>
+                    Menampilkan <b class="text-brand-950 tabular-nums">{{ $paginator->firstItem() ?? 0 }}-{{ $paginator->lastItem() ?? 0 }}</b>
                     dari <b class="text-brand-950 tabular-nums">{{ $paginator->total() }}</b> PR
                 </p>
                 <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-ice-200 text-brand-800 text-xs font-bold">
@@ -453,7 +452,7 @@
                                             </span>
                                         </td>
                                         <td class="px-6 py-4">
-                                            @php $s = $ST[$p['status']] ?? ['—', 'bg-ice-200 text-brand-800', 'note']; @endphp
+                                            @php $s = $ST[$p['status']] ?? ['·', 'bg-ice-200 text-brand-800', 'note']; @endphp
                                             <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold {{ $s[1] }}">{!! $qic($s[2], 'w-3.5 h-3.5') !!} {{ $s[0] }}</span>
                                             @if($p['approver'])<p class="mt-1 text-[10px] text-gray-400">oleh {{ $p['approver'] }}</p>@endif
                                         </td>
@@ -464,8 +463,7 @@
                                                 @if($p['status'] === 'pending' && $canApprove)
                                                     <button type="button" wire:click="openReject({{ $p['id'] }})" title="Tolak"
                                                             class="w-9 h-9 flex items-center justify-center rounded-xl bg-red-50 text-red-600 hover:bg-red-100 transition-colors">{!! $qic('x', 'w-4 h-4') !!}</button>
-                                                    <button type="button" wire:click="approve({{ $p['id'] }})"
-                                                            wire:confirm="Setujui {{ $p['number'] }}?"
+                                                    <button type="button" x-on:click="swalConfirm($el.dataset.msg, 'approve', [{{ $p['id'] }}], $wire)" data-msg="Setujui {{ $p['number'] }}?"
                                                             class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-signal-400 text-brand-950 text-sm font-extrabold hover:bg-signal-500 transition-colors">
                                                         {!! $qic('check', 'w-3.5 h-3.5') !!} Setujui
                                                     </button>
@@ -486,7 +484,7 @@
                     {{-- Kartu mobile/tablet --}}
                     <div class="xl:hidden divide-y divide-ice-100">
                         @foreach($ledger as $p)
-                            @php $s = $ST[$p['status']] ?? ['—', 'bg-ice-200 text-brand-800', 'note']; @endphp
+                            @php $s = $ST[$p['status']] ?? ['·', 'bg-ice-200 text-brand-800', 'note']; @endphp
                             <div class="p-5 {{ $p['status'] === 'pending' ? ($p['urgency'] === 'critical' ? 'border-l-4 border-l-red-500' : 'border-l-4 border-l-amber-400') : 'border-l-4 border-l-transparent' }}">
                                 <div class="flex items-start justify-between gap-3">
                                     <div class="min-w-0">
@@ -508,7 +506,7 @@
                                     <button type="button" wire:click="openDetail({{ $p['id'] }})" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-ice-100 text-brand-800 text-sm font-bold hover:bg-ice-200 transition-colors">{!! $qic('eye', 'w-4 h-4') !!} Detail</button>
                                     @if($p['status'] === 'pending' && $canApprove)
                                         <button type="button" wire:click="openReject({{ $p['id'] }})" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-50 text-red-600 text-sm font-bold hover:bg-red-100 transition-colors">{!! $qic('x', 'w-4 h-4') !!} Tolak</button>
-                                        <button type="button" wire:click="approve({{ $p['id'] }})" wire:confirm="Setujui {{ $p['number'] }}?"
+                                        <button type="button" x-on:click="swalConfirm($el.dataset.msg, 'approve', [{{ $p['id'] }}], $wire)" data-msg="Setujui {{ $p['number'] }}?"
                                                 class="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-signal-400 text-brand-950 text-sm font-extrabold hover:bg-signal-500 transition-colors">{!! $qic('check', 'w-4 h-4') !!} Setujui</button>
                                     @elseif(in_array($p['status'], ['approved', 'ordered']))
                                         <a href="{{ route('admin.goods-receipt', ['pr' => $p['id']]) }}" class="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-brand-600 text-white text-sm font-bold hover:bg-brand-700 transition-colors">{!! $qic('truck', 'w-4 h-4') !!} Terima Barang</a>
@@ -572,7 +570,7 @@
                 </div>
                 <div class="relative flex items-center gap-2.5 shrink-0">
                     <button type="button" wire:click="clearSelection" class="px-4 py-2.5 rounded-xl bg-white/10 border border-white/15 text-white text-sm font-bold hover:bg-white/20 transition-colors">Bersihkan</button>
-                    <button type="button" wire:click="bulkApprove" wire:confirm="Setujui {{ count($selected) }} PR sekaligus senilai Rp {{ number_format($selectedValue, 0, ',', '.') }}?"
+                    <button type="button" x-on:click="swalConfirm($el.dataset.msg, 'bulkApprove', [], $wire)" data-msg="Setujui {{ count($selected) }} PR sekaligus senilai Rp {{ number_format($selectedValue, 0, ',', '.') }}?"
                             class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-signal-400 text-brand-950 text-sm font-extrabold hover:bg-signal-500 transition-colors disabled:opacity-60"
                             wire:loading.attr="disabled" wire:target="bulkApprove">
                         <span wire:loading.remove wire:target="bulkApprove" class="inline-flex items-center gap-2">{!! $qic('bolt', 'w-4 h-4') !!} Setujui Sekaligus</span>
@@ -585,7 +583,7 @@
 
     {{-- ===== MODAL DETAIL ===== --}}
     @if($detail)
-        @php $s = $ST[$detail['status']] ?? ['—', 'bg-ice-200 text-brand-800', 'note']; @endphp
+        @php $s = $ST[$detail['status']] ?? ['·', 'bg-ice-200 text-brand-800', 'note']; @endphp
         <div class="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-brand-950/60 backdrop-blur-sm" wire:click.self="closeDetail">
             <div class="w-full sm:max-w-2xl max-h-[90vh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl bg-ice-50 shadow-2xl">
                 <div class="forest-hero relative overflow-hidden px-6 py-5 flex items-start justify-between gap-4 shrink-0">
@@ -636,8 +634,8 @@
                             <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-gray-400">Jejak Pengajuan</p>
                             <div class="flex justify-between gap-3"><span class="text-gray-500">Pengaju</span><span class="font-bold">{{ $detail['requester'] }}</span></div>
                             <div class="flex justify-between gap-3"><span class="text-gray-500">Diajukan</span><span class="font-bold tabular-nums">{{ $detail['created'] }}</span></div>
-                            <div class="flex justify-between gap-3"><span class="text-gray-500">Dibutuhkan</span><span class="font-bold tabular-nums {{ $detail['risk'] ? 'text-red-600' : '' }}">{{ $detail['needed'] ?? '—' }}</span></div>
-                            <div class="flex justify-between gap-3"><span class="text-gray-500">Diproses</span><span class="font-bold">{{ $detail['approver'] ?? '—' }}</span></div>
+                            <div class="flex justify-between gap-3"><span class="text-gray-500">Dibutuhkan</span><span class="font-bold tabular-nums {{ $detail['risk'] ? 'text-red-600' : '' }}">{{ $detail['needed'] ?? '·' }}</span></div>
+                            <div class="flex justify-between gap-3"><span class="text-gray-500">Diproses</span><span class="font-bold">{{ $detail['approver'] ?? '·' }}</span></div>
                             @if($detail['approved'])<div class="flex justify-between gap-3"><span class="text-gray-500">Waktu proses</span><span class="font-bold tabular-nums">{{ $detail['approved'] }}</span></div>@endif
                         </div>
                     </div>
@@ -668,7 +666,7 @@
                     <button type="button" wire:click="closeDetail" class="px-5 py-2.5 rounded-xl bg-ice-100 text-brand-800 text-base font-bold hover:bg-ice-200 transition-colors">Tutup</button>
                     @if($detail['status'] === 'pending' && $canApprove)
                         <button type="button" wire:click="openReject({{ $detail['id'] }})" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-red-50 border border-red-300 text-red-600 text-base font-bold hover:bg-red-100 transition-colors">{!! $qic('x', 'w-4 h-4') !!} Tolak</button>
-                        <button type="button" wire:click="approve({{ $detail['id'] }})" wire:confirm="Setujui {{ $detail['number'] }}?"
+                        <button type="button" x-on:click="swalConfirm($el.dataset.msg, 'approve', [{{ $detail['id'] }}], $wire)" data-msg="Setujui {{ $detail['number'] }}?"
                                 class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-signal-400 text-brand-950 text-base font-extrabold hover:bg-signal-500 transition-colors">{!! $qic('check', 'w-4 h-4') !!} Setujui</button>
                     @elseif(in_array($detail['status'], ['approved', 'ordered']))
                         <a href="{{ route('admin.goods-receipt', ['pr' => $detail['id']]) }}" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-600 text-white text-base font-bold hover:bg-brand-700 transition-colors">{!! $qic('truck', 'w-4 h-4') !!} Terima Barang</a>

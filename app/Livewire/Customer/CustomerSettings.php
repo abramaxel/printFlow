@@ -37,6 +37,15 @@ class CustomerSettings extends Component
 
     public array $original = [];
 
+    private function normPhone(string $raw): string
+    {
+        $d = preg_replace('/\D+/', '', $raw) ?? '';
+        if ($d === '') return '';
+        if (str_starts_with($d, '0')) $d = '62' . substr($d, 1);
+        elseif (str_starts_with($d, '8')) $d = '62' . $d;
+        return $d;
+    }
+
     public function mount()
     {
         $user = Auth::user();
@@ -106,6 +115,15 @@ class CustomerSettings extends Component
             'address.max'        => 'Alamat lengkap maksimal 1000 karakter.',
             'address_detail.max' => 'Detail alamat / patokan maksimal 500 karakter.',
         ]);
+        // UNIQUE PHONE (application-level, ramah)
+        $pn = $this->normPhone((string) $this->phone);
+        if ($pn !== '') {
+            $dup = \Illuminate\Support\Facades\DB::table('users')
+                ->whereRaw("regexp_replace(regexp_replace(coalesce(phone,''), '\\D', '', 'g'), '^(0)', '62') = ?", [$pn])
+                ->where('id', '!=', auth()->id())->first();
+            if ($dup) { $this->addError('phone', 'Nomor ini sudah terdaftar.'); return; }
+        }
+
 
         $email = mb_strtolower(trim((string) $data['email']));
         $emailChanged = $email !== mb_strtolower((string) $user->email);
@@ -154,7 +172,7 @@ class CustomerSettings extends Component
             if (method_exists($user, 'sendEmailVerificationNotification')) {
                 try { $user->sendEmailVerificationNotification(); } catch (\Throwable $e) {}
             }
-            session()->flash('success', 'Email diperbarui. Status verifikasi direset — silakan verifikasi email baru Anda.');
+            session()->flash('success', 'Email diperbarui. Status verifikasi direset · silakan verifikasi email baru Anda.');
         } else {
             session()->flash('success', 'Perubahan profil berhasil disimpan.');
         }

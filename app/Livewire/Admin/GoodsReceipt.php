@@ -267,6 +267,13 @@ class GoodsReceipt extends Component
         return redirect()->route('admin.goods-receipt');
     }
 
+    private function docUrl(?string $path): ?string
+    {
+        if (!$path) return null;
+        $d = \Illuminate\Support\Facades\Storage::disk('public');
+        return $d->exists($path) ? $d->url($path) : null;
+    }
+
     public function render()
     {
         $materials = Material::where('is_active', true)->orderBy('name')->get();
@@ -384,6 +391,8 @@ class GoodsReceipt extends Component
                 'doc'      => (string) ($r->supplier_doc_number ?? ''),
                 'total'    => (float) $r->total_cost,
                 'receiver' => $r->receiver->name ?? '-',
+                'sj' => $this->docUrl($r->delivery_note_file),
+                'fak' => $this->docUrl($r->invoice_file),
                 'items'    => $r->items->map(fn($it) => [
                     'name' => $it->material->name ?? '-',
                     'qty'  => (float) ($it->quantity_accepted ?? $it->quantity),

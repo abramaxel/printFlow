@@ -12,7 +12,7 @@
   .num { text-align: right; } .bad { color: #b91c1c; font-weight: bold; } .ok { color: #15803d; font-weight: bold; } .muted { color: #89a; }
 </style></head>
 <body>
-  <h1>Laporan Produksi — Output & Ketepatan Deadline</h1>
+  <h1>Laporan Produksi · Output & Ketepatan Deadline</h1>
   <div class="meta">Dicetak {{ $generated_at->format('d M Y H:i') }} · periode {{ $from }} s/d {{ $to }} · selesai = tanggal finished_at</div>
 
   <table class="cards"><tr>

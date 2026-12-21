@@ -276,7 +276,7 @@
                                             </span>
                                         </div>
                                         <p class="mt-0.5 text-[12px] text-gray-600 truncate">{{ $u['customer'] }}</p>
-                                        <p class="text-[11px] text-gray-400 tabular-nums">jatuh tempo {{ $u['due'] ?? '—' }}</p>
+                                        <p class="text-[11px] text-gray-400 tabular-nums">jatuh tempo {{ $u['due'] ?? '·' }}</p>
                                     </div>
                                     <div class="shrink-0 text-right">
                                         <p class="text-[9px] font-bold uppercase tracking-wider text-gray-400">Sisa</p>
@@ -349,7 +349,7 @@
                                 </div>
                                 <p class="mt-1 text-[12px] text-gray-600 truncate">{{ $r['customer'] }}</p>
                                 <div class="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
-                                    <span class="text-gray-400 tabular-nums">sejak {{ $r['since'] ?? '—' }}</span>
+                                    <span class="text-gray-400 tabular-nums">sejak {{ $r['since'] ?? '·' }}</span>
                                     <span class="font-extrabold text-brand-950 tabular-nums">Rp {{ number_format($r['total'], 0, ',', '.') }}</span>
                                 </div>
                                 <div class="mt-3 flex flex-wrap gap-1.5">

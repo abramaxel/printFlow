@@ -184,7 +184,7 @@ class PaymentController extends Controller
                 'method' => (string) ($p->payment_method ?? $p->method ?? 'transfer'),
                 'note' => (string) ($p->notes ?? $p->note ?? ''),
                 'proof' => $this->publicUrl($proof),
-                'created' => !empty($p->created_at) ? Carbon::parse($p->created_at)->format('d M Y, H:i') : '—',
+                'created' => !empty($p->created_at) ? Carbon::parse($p->created_at)->format('d M Y, H:i') : '·',
                 'verified' => !empty($p->verified_at) ? Carbon::parse($p->verified_at)->format('d M Y, H:i') : null,
             ];
         }

@@ -8,7 +8,11 @@ use Illuminate\Support\Facades\DB;
 
 class Material extends Model
 {
-    /** Selaras dengan skema hasil Kelompok A — kolom hantu price/threshold dihapus (T2-07). */
+    /** Selaras dengan skema hasil Kelompok A · kolom hantu price/threshold dihapus (T2-07). */
+    /** Cache B per permintaan. Hanya diisi oleh render (baca-saja). */
+    protected static bool $stockCacheOn = false;
+    protected static array $bCache = [];
+
     protected $fillable = [
         'name', 'code', 'slug', 'category_id', 'unit', 'description',
         'price_per_m2', 'purchase_price',
@@ -43,16 +47,18 @@ class Material extends Model
 
     // === VARIABEL STOK: S, B, U, R, N (Bagian 6) ===
 
-    /** S — stok fisik tercatat. */
+    /** S · stok fisik tercatat. */
     public function getSAttribute(): string
     {
         return D::of($this->stock);
     }
 
-    /** B — akumulasi sisa batch kedaluwarsa; 0 bila tidak dilacak batch. */
+    /** B · akumulasi sisa batch kedaluwarsa; 0 bila tidak dilacak batch. */
     public function getBAttribute(): string
     {
         if (!$this->is_batch_tracked) return D::of(0);
+        $id = (int) $this->id;
+        if (self::$stockCacheOn && array_key_exists($id, self::$bCache)) return self::$bCache[$id];
 
         $sum = DB::table('material_batches')
             ->where('material_id', $this->id)
@@ -64,22 +70,22 @@ class Material extends Model
             })
             ->sum('remaining_quantity');
 
-        return D::of($sum);
+        return self::$bCache[$id] = D::of($sum);
     }
 
-    /** U = S − B — stok layak pakai. */
+    /** U = S − B · stok layak pakai. */
     public function getUAttribute(): string
     {
         return D::max(0, D::sub($this->s, $this->b));
     }
 
-    /** R — stok teralokasi. */
+    /** R · stok teralokasi. */
     public function getRAttribute(): string
     {
         return D::of($this->stock_reserved);
     }
 
-    /** N = U − R — stok bebas layak pakai. Inilah batas reservasi (UC-11). */
+    /** N = U − R · stok bebas layak pakai. Inilah batas reservasi (UC-11). */
     public function getNAttribute(): string
     {
         return D::sub($this->u, $this->r);
@@ -138,7 +144,7 @@ class Material extends Model
         return 'aman';
     }
 
-    /** Keterangan penyebab Mendesak — BUKAN warna terpisah. */
+    /** Keterangan penyebab Mendesak · BUKAN warna terpisah. */
     public function getShortageCauseAttribute(): ?string
     {
         if ($this->stock_status !== 'mendesak') return null;
@@ -149,7 +155,7 @@ class Material extends Model
         return 'cadangan_terpakai';
     }
 
-    // === URGENSI PENGADAAN — sumbu TERPISAH dari status bahan ===
+    // === URGENSI PENGADAAN · sumbu TERPISAH dari status bahan ===
 
     public function getProcurementUrgencyAttribute(): string
     {
@@ -225,7 +231,7 @@ class Material extends Model
 
     // === KEKURANGAN AGREGAT (pengganti pipeline ganda) ===
 
-    /** Total kekurangan batch menunggu — sumber benar, bukan Σ area_m2 mentah. */
+    /** Total kekurangan batch menunggu · sumber benar, bukan Σ area_m2 mentah. */
     public function getAggregateShortageAttribute(): string
     {
         $sum = DB::table('batch_material_requirements')
@@ -250,5 +256,28 @@ class Material extends Model
     public function getNetAvailableStock(): string
     {
         return $this->n;
+    }
+
+    /** Muat B untuk banyak bahan sekaligus. Dipanggil di awal render. */
+    public static function primeStockCache(array $ids): void
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        self::$bCache = [];
+        self::$stockCacheOn = true;
+        if (empty($ids)) return;
+
+        $rows = DB::table('material_batches')
+            ->whereIn('material_id', $ids)
+            ->where(function ($q) {
+                $q->where('status', 'expired')
+                  ->orWhere(function ($w) {
+                      $w->whereNotNull('expiry_date')->where('expiry_date', '<', now()->toDateString());
+                  });
+            })
+            ->selectRaw('material_id, COALESCE(SUM(remaining_quantity), 0) as s')
+            ->groupBy('material_id')
+            ->pluck('s', 'material_id');
+
+        foreach ($ids as $id) self::$bCache[$id] = D::of($rows[$id] ?? 0);
     }
 }

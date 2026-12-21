@@ -81,7 +81,7 @@ class OrderCreate extends Component
 
         $this->shop_name    = (string) config('app.brand.name', config('app.name', 'FC Murni Jaya'));
         $this->shop_address = (string) config('app.brand.address', '');
-        $this->shop_hours   = (string) config('app.brand.hours', 'Senin–Sabtu, 08.00–17.00');
+        $this->shop_hours   = (string) config('app.brand.hours', 'Senin-Sabtu, 08.00-17.00');
 
         $this->loadCatalog();
 
@@ -90,7 +90,7 @@ class OrderCreate extends Component
 
     private function loadCatalog(): void
     {
-        $this->categories = Category::where('is_active', true)->orderBy('name')
+        $this->categories = Category::where('is_active', true)->whereIn('id', Service::where('is_active', true)->pluck('category_id'))->orderBy('name')
             ->get(['id', 'name'])->map(fn($c) => ['id' => $c->id, 'name' => $c->name])->all();
 
         $this->durations = ProcessingDuration::where('is_active', true)->orderBy('days')
@@ -479,7 +479,7 @@ class OrderCreate extends Component
             'items.*.service_id'     => 'required|exists:services,id',
             'items.*.material_id'    => 'required|exists:materials,id',
             'items.*.size_id'        => 'required|exists:sizes,id',
-            'estimatedWorkDays'      => 'required|numeric|min:0.5|max:60',
+            'estimatedWorkDays'      => 'required|numeric|min:0|max:60',
             'items.*.quantity'       => 'required|integer|min:1',
             'items.*.notes'          => 'nullable|string|max:300',
             'items.*.design_files.*' => 'nullable|file|mimes:jpg,jpeg,png,pdf,zip|max:20480',
@@ -613,9 +613,7 @@ class OrderCreate extends Component
                     if ((int) $service->category_id !== $catId) {
                         throw new \RuntimeException('Layanan "' . $service->name . '" bukan dari divisi yang dipilih.');
                     }
-                    if ((int) $material->category_id !== $catId) {
-                        throw new \RuntimeException('Bahan "' . $material->name . '" bukan dari divisi yang dipilih.');
-                    }
+                    // Bahan independen dari divisi (taksonomi bahan terpisah dari taksonomi layanan).
                     if ($size->category_id !== null && (int) $size->category_id !== $catId) {
                         throw new \RuntimeException('Ukuran "' . $size->name . '" bukan dari divisi yang dipilih.');
                     }
@@ -660,7 +658,7 @@ class OrderCreate extends Component
                         ? trim($this->shipping_address . ($this->shipping_detail !== '' ? "\nPatokan: " . trim($this->shipping_detail) : ''))
                         : null,
                     'deadline_date' => $maxDays > 0 ? now()->addDays($maxDays)->toDateString() : null,
-                    'estimated_work_days' => max(0.5, min(60, (float) $this->estimatedWorkDays)),
+                    'estimated_work_days' => max(0, min(60, (float) $this->estimatedWorkDays)),
                     'notes' => $this->global_notes,
                 ]);
 
@@ -722,7 +720,7 @@ class OrderCreate extends Component
 
         if (!empty($noBom)) {
             $names = \App\Models\Service::whereIn('id', $noBom)->pluck('name')->implode(', ');
-            session()->flash('warning', 'Perhatian: layanan tanpa resep (BOM) aktif — ' . $names
+            session()->flash('warning', 'Perhatian: layanan tanpa resep (BOM) aktif · ' . $names
                 . '. Pesanan tercatat, tetapi bahan belum bisa dihitung sampai resep dilengkapi.');
         }
 
@@ -733,15 +731,15 @@ class OrderCreate extends Component
     public function bumpEta(float $delta): void
     {
         $v = (float) $this->estimatedWorkDays + $delta;
-        $this->estimatedWorkDays = (string) max(0.5, min(60, round($v * 2) / 2));
+        $this->estimatedWorkDays = (string) max(0, min(60, round($v * 2) / 2));
     }
 
     private function etaPreviewDate(float $days): string
     {
-        $days = max(0.5, min(60, $days));
-        $start = !empty($this->queueInfo['next_free'])
-            ? \Carbon\Carbon::parse($this->queueInfo['next_free'])
-            : now();
+        $days = max(0, min(60, $days));
+        $wd0 = config('printflow.eta_workdays', [1, 2, 3, 4, 5, 6]);
+        $start = now()->startOfDay();
+        while (!in_array($start->dayOfWeek, $wd0, true)) $start->addDay();
         $wd = config('printflow.eta_workdays', [1, 2, 3, 4, 5, 6]);
         $d = $start->copy()->startOfDay();
         $n = (int) ceil($days);

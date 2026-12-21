@@ -115,7 +115,7 @@
                     <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-signal-400 text-brand-950 text-[11px] font-extrabold uppercase tracking-wider sp-live">{!! $sic('bolt', 'w-3.5 h-3.5') !!} Berlaku Seketika</span>
                 </div>
                 <h1 class="mt-3 text-2xl sm:text-3xl font-extrabold tracking-tight">Pengaturan Toko</h1>
-                <p class="mt-2 text-base text-emerald-100/75 max-w-2xl">Identitas, rekening pembayaran, dan teks dokumen. Pratinjau di samping menampilkan persis apa yang dilihat pelanggan — berubah saat Anda mengetik.</p>
+                <p class="mt-2 text-base text-emerald-100/75 max-w-2xl">Identitas, rekening pembayaran, dan teks dokumen. Pratinjau di samping menampilkan persis apa yang dilihat pelanggan · berubah saat Anda mengetik.</p>
 
                 <div class="mt-5 max-w-md">
                     <div class="flex items-center justify-between gap-3 mb-1.5">
@@ -131,7 +131,7 @@
             <div class="shrink-0 flex flex-col gap-2.5">
                 <div class="rounded-2xl bg-white/8 border border-white/15 px-4 py-3">
                     <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-100/55">Nomor WhatsApp Aktif</p>
-                    <p class="mt-0.5 text-lg font-extrabold text-signal-300 tabular-nums" x-text="wa ? '+' + wa : 'belum diisi'">—</p>
+                    <p class="mt-0.5 text-lg font-extrabold text-signal-300 tabular-nums" x-text="wa ? '+' + wa : 'belum diisi'">·</p>
                 </div>
                 <button type="button" wire:click="save"
                         class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-signal-400 text-brand-950 text-sm font-extrabold hover:bg-signal-500 shadow-md shadow-signal-400/20 transition-all disabled:opacity-60"
@@ -220,7 +220,7 @@
                                     @error('shop_phone') <p class="mt-1.5 text-sm font-semibold text-red-600">{{ $message }}</p> @enderror
                                     <div class="mt-1.5 flex flex-wrap items-center gap-2">
                                         <span class="text-[11px] text-gray-400">Format internasional:</span>
-                                        <span class="px-2 py-0.5 rounded-full bg-ice-100 text-brand-700 text-[11px] font-extrabold tabular-nums" x-text="wa ? '+' + wa : '—'">—</span>
+                                        <span class="px-2 py-0.5 rounded-full bg-ice-100 text-brand-700 text-[11px] font-extrabold tabular-nums" x-text="wa ? '+' + wa : '·'">·</span>
                                         <a x-show="wa" x-cloak :href="'https://wa.me/' + wa" target="_blank" rel="noopener"
                                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-signal-100 text-signal-700 text-[11px] font-extrabold hover:bg-signal-200 transition-colors">{!! $sic('chat', 'w-3 h-3') !!} Uji nomor</a>
                                     </div>
@@ -249,7 +249,7 @@
                                     <label for="s-hours" class="block text-sm font-extrabold text-brand-950 mb-1.5">Jam Operasional</label>
                                     <div class="relative">
                                         <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-brand-400">{!! $sic('clock', 'w-4 h-4') !!}</span>
-                                        <input id="s-hours" wire:model="shop_hours" @input="f.hours = $event.target.value" type="text" maxlength="120" placeholder="Senin–Sabtu, 08.00–17.00"
+                                        <input id="s-hours" wire:model="shop_hours" @input="f.hours = $event.target.value" type="text" maxlength="120" placeholder="Senin-Sabtu, 08.00-17.00"
                                                class="sp-field w-full pl-10 pr-4 py-3 text-base border border-ice-300 rounded-xl bg-ice-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500">
                                     </div>
                                 </div>
@@ -265,7 +265,7 @@
                                 <span class="w-10 h-10 rounded-full bg-amber-500 text-white flex items-center justify-center text-sm font-black shrink-0">02</span>
                                 <div class="min-w-0">
                                     <h2 class="text-lg font-extrabold text-brand-950 tracking-tight">Rekening Pembayaran</h2>
-                                    <p class="text-sm text-gray-500">Dilihat pelanggan sebelum transfer — pastikan benar.</p>
+                                    <p class="text-sm text-gray-500">Dilihat pelanggan sebelum transfer · pastikan benar.</p>
                                 </div>
                                 <span class="ml-auto inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold uppercase tracking-wider">{!! $sic('eye', 'w-3 h-3') !!} Tampil di Magic Link</span>
                             </div>
@@ -407,8 +407,8 @@
 
                         <div class="mt-3 rounded-lg bg-ice-50 border border-ice-200 px-3 py-2.5">
                             <p class="text-[9px] font-bold uppercase tracking-widest text-gray-400">Pembayaran Transfer</p>
-                            <p class="mt-0.5 text-xs font-extrabold text-brand-950" x-text="(f.bank.trim() || 'Bank') + ' · ' + (f.account.trim() || '—')">Bank · —</p>
-                            <p class="text-[11px] text-gray-600" x-text="'a.n. ' + (f.holder.trim() || '—')">a.n. —</p>
+                            <p class="mt-0.5 text-xs font-extrabold text-brand-950" x-text="(f.bank.trim() || 'Bank') + ' · ' + (f.account.trim() || '·')">Bank · ·</p>
+                            <p class="text-[11px] text-gray-600" x-text="'a.n. ' + (f.holder.trim() || '·')">a.n. ·</p>
                         </div>
 
                         <p class="mt-3 pt-2.5 border-t border-dashed border-ice-300 text-[11px] italic text-gray-500 text-center whitespace-pre-line"
@@ -433,13 +433,13 @@
                             <p class="text-[10px] font-bold uppercase tracking-widest text-emerald-100/55">Transfer ke rekening</p>
                             <p class="mt-1 text-base font-extrabold" x-text="f.bank.trim() || 'Nama bank belum diisi'">Nama bank</p>
                             <div class="mt-2 flex items-center justify-between gap-3">
-                                <p class="text-2xl font-extrabold tabular-nums tracking-[0.12em] text-signal-300 break-all" x-text="f.account.trim() || '— — —'">— — —</p>
+                                <p class="text-2xl font-extrabold tabular-nums tracking-[0.12em] text-signal-300 break-all" x-text="f.account.trim() || '· · ·'">· · ·</p>
                                 <button type="button" x-show="f.account.trim()" x-cloak @click="window.copyText(f.account.trim(), $el)" title="Salin nomor rekening"
                                         class="shrink-0 w-9 h-9 flex items-center justify-center rounded-xl bg-white/15 border border-white/20 hover:bg-white/25 transition-colors">
                                     {!! $sic('copy', 'w-4 h-4') !!}
                                 </button>
                             </div>
-                            <p class="mt-1 text-sm text-emerald-100/75" x-text="'a.n. ' + (f.holder.trim() || '—')">a.n. —</p>
+                            <p class="mt-1 text-sm text-emerald-100/75" x-text="'a.n. ' + (f.holder.trim() || '·')">a.n. ·</p>
                         </div>
 
                         <p class="mt-4 text-[12px] leading-relaxed text-emerald-100/75 whitespace-pre-line"
@@ -448,7 +448,7 @@
                         <div class="mt-5 pt-4 border-t border-white/10 flex items-center justify-between gap-3">
                             <div class="min-w-0">
                                 <p class="text-[10px] font-bold uppercase tracking-widest text-emerald-100/50">Butuh bantuan?</p>
-                                <p class="text-sm font-bold tabular-nums" x-text="wa ? '+' + wa : 'Nomor belum diisi'">—</p>
+                                <p class="text-sm font-bold tabular-nums" x-text="wa ? '+' + wa : 'Nomor belum diisi'">·</p>
                             </div>
                             <span class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 border border-white/15 text-[11px] font-bold">{!! $sic('shield', 'w-3 h-3') !!} Tanpa login</span>
                         </div>
@@ -462,7 +462,7 @@
                         <span class="shrink-0 w-9 h-9 rounded-xl bg-brand-600 text-signal-300 flex items-center justify-center">{!! $sic('truck', 'w-4 h-4') !!}</span>
                         <div class="min-w-0">
                             <p class="text-sm font-extrabold text-brand-950" x-text="f.name.trim() || 'Nama Toko'">Nama Toko</p>
-                            <p class="mt-1 text-[12px] leading-snug text-gray-600 whitespace-pre-line" x-text="f.address.trim() || 'Alamat toko belum diisi — lengkapi di bagian 01.'"></p>
+                            <p class="mt-1 text-[12px] leading-snug text-gray-600 whitespace-pre-line" x-text="f.address.trim() || 'Alamat toko belum diisi · lengkapi di bagian 01.'"></p>
                             <p class="mt-1.5 inline-flex items-center gap-1.5 text-[12px] font-bold text-brand-700">{!! $sic('clock', 'w-3.5 h-3.5') !!} <span x-text="f.hours.trim() || 'Jam operasional belum diisi'"></span></p>
                         </div>
                     </div>

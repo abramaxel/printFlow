@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tagihan PrintOrder</title>
+    <title>Tagihan Murni Jaya</title>
 </head>
 <body style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333333; background-color: #f9fafb; margin: 0; padding: 0;">
     
@@ -11,7 +11,7 @@
         
         <!-- Header -->
         <div style="background-color: #2563eb; padding: 24px; text-align: center;">
-            <h1 style="color: #ffffff; margin: 0; font-size: 24px;">🖨️ PrintOrder</h1>
+            <h1 style="color: #ffffff; margin: 0; font-size: 24px;">🖨️ Murni Jaya</h1>
             <p style="color: #bfdbfe; margin: 8px 0 0; font-size: 14px;">Tagihan Pesanan Digital Printing</p>
         </div>
 
@@ -64,7 +64,7 @@
         <!-- Footer -->
         <div style="background-color: #f9fafb; padding: 24px; text-align: center; border-top: 1px solid #e5e7eb;">
             <p style="color: #9ca3af; font-size: 12px; margin: 0;">
-                © 2026 PrintOrder. All rights reserved.<br>
+                © 2026 Murni Jaya. All rights reserved.<br>
                 Jika Anda memiliki pertanyaan, silakan balas email ini.
             </p>
         </div>

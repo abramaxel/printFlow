@@ -51,6 +51,6 @@ class MaterialMovement extends Model
     public function scopeRelease($q)  { return $q->where('movement_type', 'release'); }
     public function scopeAdjust($q)   { return $q->where('movement_type', 'adjustment'); }
 
-    /** Hanya pemakaian nyata — retur/hapusbuku/opname dikecualikan. */
+    /** Hanya pemakaian nyata · retur/hapusbuku/opname dikecualikan. */
     public function scopeUsage($q)    { return $q->out()->whereIn('sub_type', self::USAGE_SUBTYPES); }
 }

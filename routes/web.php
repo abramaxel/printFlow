@@ -1,5 +1,12 @@
 <?php
 
+/* Penyaji file public disk tanpa symlink (volume non-NTFS); daftar paling awal */
+Route::get('/storage/{path}', function (string $path) {
+    $base = realpath(storage_path('app/public'));
+    $full = realpath($base . '/' . $path);
+    abort_unless($full && str_starts_with($full, $base) && is_file($full), 404);
+    return response()->file($full);
+})->where('path', '.*')->name('storage.serve');
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;

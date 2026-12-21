@@ -87,7 +87,7 @@ class ShopSettings extends Component
             'invoice_footer' => 'nullable|string|max:300',
             'payment_instructions' => 'nullable|string|max:500',
         ], [
-            'shop_name.required' => 'Nama toko wajib diisi — dipakai pada kop invoice dan portal.',
+            'shop_name.required' => 'Nama toko wajib diisi · dipakai pada kop invoice dan portal.',
             'shop_name.min' => 'Nama toko minimal 2 karakter.',
             'shop_phone.regex' => 'Nomor hanya boleh angka, spasi, +, -, dan tanda kurung.',
             'shop_email.email' => 'Format email toko tidak valid.',

@@ -17,7 +17,7 @@
   .muted { color: #89a; }
 </style></head>
 <body>
-  <h1>Laporan MRP — Kebutuhan & Rencana Pembelian Bahan</h1>
+  <h1>Laporan MRP · Kebutuhan & Rencana Pembelian Bahan</h1>
   <div class="meta">Dicetak {{ $generated_at->format('d M Y H:i') }} · proyeksi per hari ini · baca-saja</div>
 
   <table class="cards"><tr>

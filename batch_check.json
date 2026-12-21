@@ -1,0 +1,659 @@
+[
+    {
+        "id": 1,
+        "order_item_id": 1,
+        "batch_number": "PB-INV-20260919-0001-1-1",
+        "quantity": "5.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "in_progress"
+    },
+    {
+        "id": 2,
+        "order_item_id": 2,
+        "batch_number": "PB-INV-20260919-0001-2-1",
+        "quantity": "1.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "delivered"
+    },
+    {
+        "id": 3,
+        "order_item_id": 2,
+        "batch_number": "PB-INV-20260919-0001-2-2",
+        "quantity": "1.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "delivered"
+    },
+    {
+        "id": 4,
+        "order_item_id": 3,
+        "batch_number": "PB-INV-20260919-0001-3-1",
+        "quantity": "4.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "delivered"
+    },
+    {
+        "id": 5,
+        "order_item_id": 3,
+        "batch_number": "PB-INV-20260919-0001-3-2",
+        "quantity": "4.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "waiting_material"
+    },
+    {
+        "id": 6,
+        "order_item_id": 6,
+        "batch_number": "PB-INV-20261113-0003-6-1",
+        "quantity": "3.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "waiting_material"
+    },
+    {
+        "id": 7,
+        "order_item_id": 6,
+        "batch_number": "PB-INV-20261113-0003-6-2",
+        "quantity": "3.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "waiting_material"
+    },
+    {
+        "id": 8,
+        "order_item_id": 7,
+        "batch_number": "PB-INV-20261113-0003-7-1",
+        "quantity": "5.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "delivered"
+    },
+    {
+        "id": 9,
+        "order_item_id": 7,
+        "batch_number": "PB-INV-20261113-0003-7-2",
+        "quantity": "5.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "waiting_material"
+    },
+    {
+        "id": 10,
+        "order_item_id": 8,
+        "batch_number": "PB-INV-20260929-0004-8-1",
+        "quantity": "2.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "waiting_material"
+    },
+    {
+        "id": 11,
+        "order_item_id": 8,
+        "batch_number": "PB-INV-20260929-0004-8-2",
+        "quantity": "2.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "waiting_material"
+    },
+    {
+        "id": 12,
+        "order_item_id": 9,
+        "batch_number": "PB-INV-20260929-0004-9-1",
+        "quantity": "5.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "waiting_material"
+    },
+    {
+        "id": 13,
+        "order_item_id": 9,
+        "batch_number": "PB-INV-20260929-0004-9-2",
+        "quantity": "5.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "delivered"
+    },
+    {
+        "id": 16,
+        "order_item_id": 11,
+        "batch_number": "PB-INV-20261021-0006-11-1",
+        "quantity": "1.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "in_progress"
+    },
+    {
+        "id": 17,
+        "order_item_id": 12,
+        "batch_number": "PB-INV-20261021-0006-12-1",
+        "quantity": "4.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "delivered"
+    },
+    {
+        "id": 18,
+        "order_item_id": 12,
+        "batch_number": "PB-INV-20261021-0006-12-2",
+        "quantity": "4.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "delivered"
+    },
+    {
+        "id": 19,
+        "order_item_id": 13,
+        "batch_number": "PB-INV-20261021-0006-13-1",
+        "quantity": "2.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "waiting_material"
+    },
+    {
+        "id": 20,
+        "order_item_id": 13,
+        "batch_number": "PB-INV-20261021-0006-13-2",
+        "quantity": "2.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "in_progress"
+    },
+    {
+        "id": 21,
+        "order_item_id": 14,
+        "batch_number": "PB-INV-20261018-0007-14-1",
+        "quantity": "4.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "in_progress"
+    },
+    {
+        "id": 22,
+        "order_item_id": 14,
+        "batch_number": "PB-INV-20261018-0007-14-2",
+        "quantity": "4.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "waiting_material"
+    },
+    {
+        "id": 23,
+        "order_item_id": 15,
+        "batch_number": "PB-INV-20261018-0007-15-1",
+        "quantity": "5.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "waiting_material"
+    },
+    {
+        "id": 24,
+        "order_item_id": 16,
+        "batch_number": "PB-INV-20261018-0007-16-1",
+        "quantity": "4.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "waiting_material"
+    },
+    {
+        "id": 25,
+        "order_item_id": 16,
+        "batch_number": "PB-INV-20261018-0007-16-2",
+        "quantity": "4.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "delivered"
+    },
+    {
+        "id": 26,
+        "order_item_id": 17,
+        "batch_number": "PB-INV-20261004-0008-17-1",
+        "quantity": "1.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "delivered"
+    },
+    {
+        "id": 27,
+        "order_item_id": 17,
+        "batch_number": "PB-INV-20261004-0008-17-2",
+        "quantity": "1.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "in_progress"
+    },
+    {
+        "id": 28,
+        "order_item_id": 18,
+        "batch_number": "PB-INV-20261004-0008-18-1",
+        "quantity": "2.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "in_progress"
+    },
+    {
+        "id": 29,
+        "order_item_id": 18,
+        "batch_number": "PB-INV-20261004-0008-18-2",
+        "quantity": "2.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "in_progress"
+    },
+    {
+        "id": 30,
+        "order_item_id": 19,
+        "batch_number": "PB-INV-20260912-0009-19-1",
+        "quantity": "4.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "in_progress"
+    },
+    {
+        "id": 31,
+        "order_item_id": 19,
+        "batch_number": "PB-INV-20260912-0009-19-2",
+        "quantity": "4.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "delivered"
+    },
+    {
+        "id": 32,
+        "order_item_id": 23,
+        "batch_number": "PB-INV-20261114-0011-23-1",
+        "quantity": "1.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "delivered"
+    },
+    {
+        "id": 33,
+        "order_item_id": 23,
+        "batch_number": "PB-INV-20261114-0011-23-2",
+        "quantity": "1.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "delivered"
+    },
+    {
+        "id": 34,
+        "order_item_id": 24,
+        "batch_number": "PB-INV-20261104-0012-24-1",
+        "quantity": "1.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "delivered"
+    },
+    {
+        "id": 35,
+        "order_item_id": 24,
+        "batch_number": "PB-INV-20261104-0012-24-2",
+        "quantity": "1.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "in_progress"
+    },
+    {
+        "id": 36,
+        "order_item_id": 26,
+        "batch_number": "PB-INV-20260929-0014-26-1",
+        "quantity": "3.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "delivered"
+    },
+    {
+        "id": 37,
+        "order_item_id": 28,
+        "batch_number": "PB-INV-20261006-0016-28-1",
+        "quantity": "1.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "waiting_material"
+    },
+    {
+        "id": 38,
+        "order_item_id": 29,
+        "batch_number": "PB-INV-20261006-0016-29-1",
+        "quantity": "2.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "delivered"
+    },
+    {
+        "id": 39,
+        "order_item_id": 30,
+        "batch_number": "PB-INV-20261006-0016-30-1",
+        "quantity": "5.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "delivered"
+    },
+    {
+        "id": 40,
+        "order_item_id": 31,
+        "batch_number": "PB-INV-20260914-0017-31-1",
+        "quantity": "4.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "in_progress"
+    },
+    {
+        "id": 41,
+        "order_item_id": 32,
+        "batch_number": "PB-INV-20260914-0017-32-1",
+        "quantity": "1.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "delivered"
+    },
+    {
+        "id": 42,
+        "order_item_id": 33,
+        "batch_number": "PB-INV-20261025-0018-33-1",
+        "quantity": "1.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "waiting_material"
+    },
+    {
+        "id": 43,
+        "order_item_id": 34,
+        "batch_number": "PB-INV-20261025-0018-34-1",
+        "quantity": "4.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "waiting_material"
+    },
+    {
+        "id": 44,
+        "order_item_id": 35,
+        "batch_number": "PB-INV-20261108-0019-35-1",
+        "quantity": "2.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "in_progress"
+    },
+    {
+        "id": 45,
+        "order_item_id": 36,
+        "batch_number": "PB-INV-20261108-0019-36-1",
+        "quantity": "5.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "delivered"
+    },
+    {
+        "id": 46,
+        "order_item_id": 36,
+        "batch_number": "PB-INV-20261108-0019-36-2",
+        "quantity": "5.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "in_progress"
+    },
+    {
+        "id": 47,
+        "order_item_id": 37,
+        "batch_number": "PB-INV-20261108-0019-37-1",
+        "quantity": "5.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "waiting_material"
+    },
+    {
+        "id": 48,
+        "order_item_id": 41,
+        "batch_number": "PB-INV-20261010-0021-41-1",
+        "quantity": "3.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "waiting_material"
+    },
+    {
+        "id": 49,
+        "order_item_id": 41,
+        "batch_number": "PB-INV-20261010-0021-41-2",
+        "quantity": "3.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "delivered"
+    },
+    {
+        "id": 50,
+        "order_item_id": 42,
+        "batch_number": "PB-INV-20261010-0021-42-1",
+        "quantity": "2.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "delivered"
+    },
+    {
+        "id": 51,
+        "order_item_id": 43,
+        "batch_number": "PB-INV-20261116-0022-43-1",
+        "quantity": "3.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "waiting_material"
+    },
+    {
+        "id": 52,
+        "order_item_id": 44,
+        "batch_number": "PB-INV-20261108-0023-44-1",
+        "quantity": "4.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "in_progress"
+    },
+    {
+        "id": 53,
+        "order_item_id": 44,
+        "batch_number": "PB-INV-20261108-0023-44-2",
+        "quantity": "4.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "waiting_material"
+    },
+    {
+        "id": 54,
+        "order_item_id": 45,
+        "batch_number": "PB-INV-20260918-0024-45-1",
+        "quantity": "2.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "delivered"
+    },
+    {
+        "id": 55,
+        "order_item_id": 45,
+        "batch_number": "PB-INV-20260918-0024-45-2",
+        "quantity": "2.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "in_progress"
+    },
+    {
+        "id": 56,
+        "order_item_id": 46,
+        "batch_number": "PB-INV-20260918-0024-46-1",
+        "quantity": "4.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "waiting_material"
+    },
+    {
+        "id": 57,
+        "order_item_id": 46,
+        "batch_number": "PB-INV-20260918-0024-46-2",
+        "quantity": "4.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "waiting_material"
+    },
+    {
+        "id": 58,
+        "order_item_id": 47,
+        "batch_number": "PB-INV-20260918-0024-47-1",
+        "quantity": "4.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "waiting_material"
+    },
+    {
+        "id": 59,
+        "order_item_id": 47,
+        "batch_number": "PB-INV-20260918-0024-47-2",
+        "quantity": "4.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "in_progress"
+    },
+    {
+        "id": 60,
+        "order_item_id": 48,
+        "batch_number": "PB-INV-20260912-0025-48-1",
+        "quantity": "3.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "in_progress"
+    },
+    {
+        "id": 61,
+        "order_item_id": 49,
+        "batch_number": "PB-INV-20260912-0025-49-1",
+        "quantity": "5.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "delivered"
+    },
+    {
+        "id": 62,
+        "order_item_id": 49,
+        "batch_number": "PB-INV-20260912-0025-49-2",
+        "quantity": "5.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "waiting_material"
+    },
+    {
+        "id": 63,
+        "order_item_id": 50,
+        "batch_number": "PB-INV-20260912-0025-50-1",
+        "quantity": "2.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "in_progress"
+    },
+    {
+        "id": 64,
+        "order_item_id": 51,
+        "batch_number": "PB-INV-20261203-0026-51-1",
+        "quantity": "4.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "in_progress"
+    },
+    {
+        "id": 65,
+        "order_item_id": 51,
+        "batch_number": "PB-INV-20261203-0026-51-2",
+        "quantity": "4.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "in_progress"
+    },
+    {
+        "id": 66,
+        "order_item_id": 52,
+        "batch_number": "PB-INV-20261203-0026-52-1",
+        "quantity": "1.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "delivered"
+    },
+    {
+        "id": 67,
+        "order_item_id": 52,
+        "batch_number": "PB-INV-20261203-0026-52-2",
+        "quantity": "1.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "in_progress"
+    },
+    {
+        "id": 68,
+        "order_item_id": 56,
+        "batch_number": "PB-INV-20261017-0028-56-1",
+        "quantity": "1.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "in_progress"
+    },
+    {
+        "id": 69,
+        "order_item_id": 57,
+        "batch_number": "PB-INV-20261017-0028-57-1",
+        "quantity": "4.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "delivered"
+    },
+    {
+        "id": 70,
+        "order_item_id": 58,
+        "batch_number": "PB-INV-20261017-0028-58-1",
+        "quantity": "2.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "in_progress"
+    },
+    {
+        "id": 71,
+        "order_item_id": 59,
+        "batch_number": "PB-INV-20260918-0029-59-1",
+        "quantity": "4.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "in_progress"
+    },
+    {
+        "id": 72,
+        "order_item_id": 60,
+        "batch_number": "PB-INV-20260918-0029-60-1",
+        "quantity": "2.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "waiting_material"
+    },
+    {
+        "id": 73,
+        "order_item_id": 61,
+        "batch_number": "PB-INV-20260918-0029-61-1",
+        "quantity": "5.0000",
+        "qc_passed_quantity": "0.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "waiting_material"
+    },
+    {
+        "id": 15,
+        "order_item_id": 10,
+        "batch_number": "PB-INV-20260906-0005-10-2",
+        "quantity": "1.0000",
+        "qc_passed_quantity": "1.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "done"
+    },
+    {
+        "id": 14,
+        "order_item_id": 10,
+        "batch_number": "PB-INV-20260906-0005-10-1",
+        "quantity": "1.0000",
+        "qc_passed_quantity": "1.0000",
+        "qc_defect_pending": "0.0000",
+        "status": "done"
+    }
+]

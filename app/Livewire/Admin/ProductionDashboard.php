@@ -109,7 +109,7 @@ class ProductionDashboard extends Component
                 'id'       => (int) $o->id,
                 'invoice'  => (string) $o->invoice_number,
                 'customer' => (string) ($o->user->name ?? 'Pelanggan'),
-                'service'  => (string) ($o->items->first()?->service?->name ?? '—'),
+                'service'  => (string) ($o->items->first()?->service?->name ?? '·'),
                 'items'    => $o->items->count(),
                 'status'   => (string) $o->status,
                 'stage'    => $meta[$o->status][0] ?? $o->status,

@@ -50,7 +50,7 @@
                     <a href="{{ route('customer.dashboard') }}" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 border border-white/10 text-sm font-bold text-emerald-100/80 hover:bg-white/10 hover:text-signal-300 transition-colors">← Dashboard</a>
                     <p class="mt-7 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-signal-400/30 text-signal-300 text-xs font-bold uppercase tracking-[0.25em]">Arsip Transaksi</p>
                     <h1 class="mt-4 text-4xl sm:text-5xl font-extrabold tracking-tight leading-tight">Riwayat Pesanan</h1>
-                    <p class="mt-3 text-lg text-emerald-100/75 max-w-xl">Setiap pesanan tercatat sebagai tiket perjalanan — dari invoice terbit hingga cetakan tiba di tangan Anda.</p>
+                    <p class="mt-3 text-lg text-emerald-100/75 max-w-xl">Setiap pesanan tercatat sebagai tiket perjalanan · dari invoice terbit hingga cetakan tiba di tangan Anda.</p>
                 </div>
 
                 <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-3 lg:w-[22rem] shrink-0 hs-rise">

@@ -6,7 +6,7 @@
 
     <div>
         <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-brand-950">Jadwal &amp; Estimasi Produksi</h1>
-        <p class="mt-2 text-base text-gray-500">Estimasi flat berbasis antrian. Prioritas hanya lewat kesepakatan — pesanan tersalip di-hold, deadline diperpanjang atas persetujuan pelanggan.</p>
+        <p class="mt-2 text-base text-gray-500">Estimasi flat berbasis antrian. Prioritas hanya lewat kesepakatan · pesanan tersalip di-hold, deadline diperpanjang atas persetujuan pelanggan.</p>
     </div>
 
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -40,7 +40,7 @@
                     <td class="px-4 py-3 tabular-nums text-gray-700">{{ $r['days'] }} hr</td>
                     <td class="px-4 py-3 font-bold text-brand-950">{{ \Carbon\Carbon::parse($r['eta'])->translatedFormat('d M Y') }}</td>
                     <td class="px-4 py-3 {{ $r['late'] ? 'text-red-600 font-extrabold' : 'text-gray-500' }}">
-                        {{ $r['deadline'] ? \Carbon\Carbon::parse($r['deadline'])->translatedFormat('d M Y') : '—' }}
+                        {{ $r['deadline'] ? \Carbon\Carbon::parse($r['deadline'])->translatedFormat('d M Y') : '·' }}
                         @if ($r['late']) <span class="block text-[10px] text-red-500">perlu kesepakatan ulang</span> @endif
                     </td>
                     <td class="px-4 py-3 text-right whitespace-nowrap">
@@ -91,8 +91,8 @@
     @if ($prioId)
     <div class="fixed inset-0 z-50 flex items-center justify-center bg-brand-950/40 backdrop-blur-sm p-4">
         <div class="w-full max-w-lg rounded-3xl bg-white p-6 space-y-4 shadow-xl shadow-gray-300/50 max-h-[85vh] overflow-y-auto">
-            <h2 class="text-lg font-extrabold text-brand-950">Didahulukan — Dampak ke Antrian</h2>
-            <p class="text-sm text-gray-600">Estimasi selesai order ini: <b class="text-brand-600">{{ $preview['target_eta'] ? \Carbon\Carbon::parse($preview['target_eta'])->translatedFormat('d M Y') : '—' }}</b></p>
+            <h2 class="text-lg font-extrabold text-brand-950">Didahulukan · Dampak ke Antrian</h2>
+            <p class="text-sm text-gray-600">Estimasi selesai order ini: <b class="text-brand-600">{{ $preview['target_eta'] ? \Carbon\Carbon::parse($preview['target_eta'])->translatedFormat('d M Y') : '·' }}</b></p>
             @forelse ($preview['affected'] as $a)
                 <div class="rounded-xl border {{ $a['needs_agreement'] ? 'border-amber-300 bg-amber-50' : 'border-gray-100 bg-gray-50' }} px-4 py-3">
                     <p class="text-sm font-bold text-brand-950">{{ $a['invoice'] }} · {{ $a['customer'] }}</p>
@@ -100,7 +100,7 @@
                     @if ($a['needs_agreement'])
                         <label class="mt-2 flex items-start gap-2 text-xs text-amber-800">
                             <input type="checkbox" wire:model="agreed.{{ $a['id'] }}" class="mt-0.5">
-                            Melewati deadline {{ \Carbon\Carbon::parse($a['deadline'])->translatedFormat('d M Y') }} — pelanggan sudah dihubungi &amp; setuju di-hold.
+                            Melewati deadline {{ \Carbon\Carbon::parse($a['deadline'])->translatedFormat('d M Y') }} · pelanggan sudah dihubungi &amp; setuju di-hold.
                         </label>
                     @endif
                 </div>

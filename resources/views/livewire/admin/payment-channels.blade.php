@@ -62,7 +62,7 @@
             <div class="min-w-0">
                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/8 border border-white/15 text-[10px] font-bold uppercase tracking-[0.2em] text-signal-300">{!! $kic('lock','w-3 h-3') !!} Khusus Owner</span>
                 <h1 class="mt-3 text-2xl sm:text-3xl font-extrabold tracking-tight">Kanal Pembayaran</h1>
-                <p class="mt-2 text-base text-emerald-100/75 max-w-2xl">Aset resmi yang dilihat pelanggan di halaman bayar. Semua kanal berujung unggah bukti — tanpa payment gateway, tanpa EDC.</p>
+                <p class="mt-2 text-base text-emerald-100/75 max-w-2xl">Aset resmi yang dilihat pelanggan di halaman bayar. Semua kanal berujung unggah bukti · tanpa payment gateway, tanpa EDC.</p>
             </div>
             <div class="shrink-0 grid grid-cols-2 gap-2.5">
                 @foreach([['Transfer Bank',$bankReady,'card'],['QRIS Statis',$qrisReady,'qr'],['E-Wallet',$walletReady,'wallet'],['Tunai',true,'cash']] as $s)
@@ -123,7 +123,7 @@
                                             <span wire:loading wire:target="qris">Mengunggah…</span>
                                         </button>
                                         @if($qrisPath)
-                                            <button type="button" wire:click="removeQris" wire:confirm="Hapus gambar QRIS? Invoice berkanal QRIS akan diarahkan ke transfer bank." class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-red-50 border border-red-200 text-sm font-bold text-red-600 hover:bg-red-100 transition-colors">{!! $kic('trash','w-4 h-4') !!} Hapus</button>
+                                            <button type="button" x-on:click="swalConfirm($el.dataset.msg, 'removeQris', [], $wire)" data-msg="Hapus gambar QRIS? Invoice berkanal QRIS akan diarahkan ke transfer bank." class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-red-50 border border-red-200 text-sm font-bold text-red-600 hover:bg-red-100 transition-colors">{!! $kic('trash','w-4 h-4') !!} Hapus</button>
                                         @endif
                                     </div>
                                     @error('qris') <p class="mt-2 text-sm font-semibold text-red-600">{{ $message }}</p> @enderror
@@ -132,7 +132,7 @@
 
                                 <div class="mt-4">
                                     <label class="block text-sm font-extrabold text-brand-950 mb-1.5">Nama Merchant / NMID</label>
-                                    <input type="text" wire:model="qris_merchant" maxlength="120" placeholder="FC MURNI JAYA — NMID ID1024xxxxxxx"
+                                    <input type="text" wire:model="qris_merchant" maxlength="120" placeholder="FC MURNI JAYA · NMID ID1024xxxxxxx"
                                            class="pc-field w-full px-4 py-3 text-base border border-ice-300 rounded-xl bg-ice-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25">
                                     <p class="mt-1 text-[11px] text-gray-400">Ditampilkan di bawah QR agar pelanggan bisa mencocokkan nama sebelum membayar.</p>
                                 </div>
@@ -228,7 +228,7 @@
                         <span class="shrink-0 w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center">{!! $kic('alert','w-5 h-5') !!}</span>
                         <div class="min-w-0">
                             <p class="text-sm font-extrabold text-amber-900">Soal QRIS dinamis &amp; EDC</p>
-                            <p class="mt-1 text-[12px] text-amber-800 leading-snug">QRIS yang nominalnya terisi otomatis hanya bisa dibuat lewat payment gateway berlisensi (Midtrans/Xendit/DOKU) atau EDC acquire bank, plus webhook verifikasi. Selama belum ada integrasi itu, gunakan QRIS statis — pelanggan mengetik nominal di aplikasinya, sistem tetap memverifikasi lewat bukti.</p>
+                            <p class="mt-1 text-[12px] text-amber-800 leading-snug">QRIS yang nominalnya terisi otomatis hanya bisa dibuat lewat payment gateway berlisensi (Midtrans/Xendit/DOKU) atau EDC acquire bank, plus webhook verifikasi. Selama belum ada integrasi itu, gunakan QRIS statis · pelanggan mengetik nominal di aplikasinya, sistem tetap memverifikasi lewat bukti.</p>
                         </div>
                     </div>
                 </div>

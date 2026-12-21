@@ -145,7 +145,7 @@
     <div class="rounded-[2rem] bg-white border border-ice-200 shadow-sm overflow-hidden ol-rise">
         <div class="px-6 py-4 border-b border-ice-200 bg-ice-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <p class="text-sm text-gray-500">
-                Menampilkan <b class="text-brand-950 tabular-nums">{{ $orders->firstItem() ?? 0 }}–{{ $orders->lastItem() ?? 0 }}</b>
+                Menampilkan <b class="text-brand-950 tabular-nums">{{ $orders->firstItem() ?? 0 }}-{{ $orders->lastItem() ?? 0 }}</b>
                 dari <b class="text-brand-950 tabular-nums">{{ $orders->total() }}</b> pesanan
             </p>
             @if($restricted)
@@ -229,6 +229,16 @@
                                         <span class="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-bold rounded-full {{ $this->getStatusColor($st) }}">
                                             {!! $iic($this->getStatusIcon($st), 'w-3.5 h-3.5') !!} {{ $this->formatStatus($st) }}
                                         </span>
+                                        @php $dp = $this->deliveryProgress($order->id); @endphp
+                                        @if($dp['partial'])
+                                            <span class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold">
+                                                Dikirim Sebagian · {{ rtrim(rtrim(number_format($dp['sent'], 2, '.', ''), '0'), '.') }}/{{ rtrim(rtrim(number_format($dp['total'], 2, '.', ''), '0'), '.') }}
+                                            </span>
+                                        @elseif($dp['done'])
+                                            <span class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-signal-100 text-signal-700 text-[10px] font-extrabold">
+                                                Terkirim Penuh · {{ rtrim(rtrim(number_format($dp['sent'], 2, '.', ''), '0'), '.') }}/{{ rtrim(rtrim(number_format($dp['total'], 2, '.', ''), '0'), '.') }}
+                                            </span>
+                                        @endif
                                         @if($step >= 0)
                                             <div class="mt-2 flex gap-1 max-w-[9rem]">
                                                 @foreach($stages as $i => $lbl)
@@ -270,6 +280,16 @@
                                 <span class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 text-xs font-bold rounded-full {{ $this->getStatusColor($st) }}">
                                     {!! $iic($this->getStatusIcon($st), 'w-3.5 h-3.5') !!} {{ $this->formatStatus($st) }}
                                 </span>
+                                @php $dp = $this->deliveryProgress($order->id); @endphp
+                                @if($dp['partial'])
+                                    <span class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold">
+                                        Dikirim Sebagian · {{ rtrim(rtrim(number_format($dp['sent'], 2, '.', ''), '0'), '.') }}/{{ rtrim(rtrim(number_format($dp['total'], 2, '.', ''), '0'), '.') }}
+                                    </span>
+                                @elseif($dp['done'])
+                                    <span class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-signal-100 text-signal-700 text-[10px] font-extrabold">
+                                        Terkirim Penuh · {{ rtrim(rtrim(number_format($dp['sent'], 2, '.', ''), '0'), '.') }}/{{ rtrim(rtrim(number_format($dp['total'], 2, '.', ''), '0'), '.') }}
+                                    </span>
+                                @endif
                             </div>
 
                             <div class="mt-3 flex items-center gap-3">

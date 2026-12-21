@@ -60,6 +60,15 @@ class Customers extends Component
     public array $userCols = [];
     public bool $ordersSoft = false;
 
+    private function normPhone(string $raw): string
+    {
+        $d = preg_replace('/\D+/', '', $raw) ?? '';
+        if ($d === '') return '';
+        if (str_starts_with($d, '0')) $d = '62' . substr($d, 1);
+        elseif (str_starts_with($d, '8')) $d = '62' . $d;
+        return $d;
+    }
+
     public function mount(): void
     {
         $role = (string) (auth()->user()->role ?? '');
@@ -363,6 +372,15 @@ class Customers extends Component
             'eEmail.email' => 'Format email tidak valid.',
             'ePhone.regex' => 'Nomor hanya boleh angka, spasi, +, -, dan tanda kurung.',
         ]);
+        // UNIQUE PHONE (application-level, ramah)
+        $pn = $this->normPhone((string) ($data['cPhone'] ?? $this->cPhone ?? ''));
+        if ($pn !== '') {
+            $dup = \Illuminate\Support\Facades\DB::table('users')
+                ->whereRaw("regexp_replace(regexp_replace(coalesce(phone,''), '\\D', '', 'g'), '^(0)', '62') = ?", [$pn])
+                ->where('id', '!=', ($this->userId ?? $this->editId ?? 0))->first();
+            if ($dup) { $this->addError('cPhone', 'Nomor ini sudah terdaftar.'); return; }
+        }
+
 
         $email = mb_strtolower(trim((string) $data['eEmail']));
         if (User::whereRaw('LOWER(email) = ?', [$email])->where('id', '!=', $u->id)->exists()) {
@@ -560,7 +578,7 @@ class Customers extends Component
         });
 
         $this->closeCreate();
-        session()->flash('crm_success', 'Pelanggan ' . $u->name . ' ditambahkan. Kata sandi awal dibuat acak — minta pelanggan mengatur ulang saat login pertama.');
+        session()->flash('crm_success', 'Pelanggan ' . $u->name . ' ditambahkan. Kata sandi awal dibuat acak · minta pelanggan mengatur ulang saat login pertama.');
     }
 
     public function clearFilters(): void
@@ -778,7 +796,7 @@ class Customers extends Component
                     'invoice' => (string) $o->invoice_number,
                     'status' => (string) $o->status,
                     'date' => $o->created_at?->format('d M Y'),
-                    'service' => (string) ($o->items->first()?->service?->name ?? '—'),
+                    'service' => (string) ($o->items->first()?->service?->name ?? '·'),
                     'items' => $o->items->count(),
                     'total' => (float) ($o->invoice->total_amount ?? 0),
                     'paid' => (float) ($o->invoice->total_paid ?? 0),

@@ -50,7 +50,7 @@ class FinanceReportService
             ->filter()
             ->values();
 
-        $labels = ['current'=>'Belum jatuh tempo','b1_30'=>'1–30 hari','b31_60'=>'31–60 hari','b61_90'=>'61–90 hari','b90'=>'> 90 hari'];
+        $labels = ['current'=>'Belum jatuh tempo','b1_30'=>'1-30 hari','b31_60'=>'31-60 hari','b61_90'=>'61-90 hari','b90'=>'> 90 hari'];
         $aging = [];
         foreach ($labels as $key => $label) {
             $g = $open->where('bucket', $key);

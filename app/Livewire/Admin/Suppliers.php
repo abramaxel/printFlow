@@ -533,7 +533,7 @@ class Suppliers extends Component
                     $detail['receipts_list'] = $list->map(fn($x) => [
                         'id' => (int) $x->id,
                         'bpb' => (string) $x->bpb_number,
-                        'date' => $x->receipt_date ? Carbon::parse($x->receipt_date)->format('d M Y') : '—',
+                        'date' => $x->receipt_date ? Carbon::parse($x->receipt_date)->format('d M Y') : '·',
                         'doc' => (string) ($x->supplier_doc_number ?? ''),
                         'total' => $this->canSeeMoney ? (float) $x->total_cost : 0.0,
                         'items' => (int) ($counts[$x->id] ?? 0),

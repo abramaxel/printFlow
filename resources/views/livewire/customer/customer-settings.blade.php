@@ -221,7 +221,7 @@
                                      :style="'width:' + Math.max(3, completion) + '%'"></div>
                             </div>
                             <div class="mt-2.5 flex flex-wrap items-center gap-2">
-                                <span x-show="missing.length === 0" class="inline-flex items-center gap-1.5 text-sm font-bold text-signal-300">{!! $sic('check', 'w-4 h-4') !!} Profil lengkap — siap untuk pengiriman &amp; invoice.</span>
+                                <span x-show="missing.length === 0" class="inline-flex items-center gap-1.5 text-sm font-bold text-signal-300">{!! $sic('check', 'w-4 h-4') !!} Profil lengkap · siap untuk pengiriman &amp; invoice.</span>
                                 <span x-show="missing.length > 0" class="text-sm text-emerald-100/60">Belum diisi:</span>
                                 <template x-for="k in missing" :key="k">
                                     <a :href="'#' + anchors[k]" x-text="labels[k]"
@@ -285,8 +285,7 @@
                                     </button>
 
                                     @if($current_avatar)
-                                        <button type="button" wire:click="removeAvatar"
-                                                wire:confirm="Hapus foto profil dan kembali ke inisial nama?"
+                                        <button type="button" x-on:click="swalConfirm($el.dataset.msg, 'removeAvatar', [], $wire)" data-msg="Hapus foto profil dan kembali ke inisial nama?"
                                                 class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-red-500/15 border border-red-400/30 text-sm font-bold text-red-300 hover:bg-red-500/25 transition-colors">
                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                                             Hapus
@@ -390,6 +389,21 @@
                                                 @enderror
                                             </div>
 
+                                            <div class="rounded-2xl bg-amber-50 border border-amber-200 p-4">
+                                                <label for="f-email-pw" class="block text-base font-extrabold text-amber-900 mb-2">Kata Sandi Anda</label>
+                                                <div class="relative">
+                                                    <span class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-amber-500">{!! $sic('lock', 'w-5 h-5') !!}</span>
+                                                    <input id="f-email-pw" wire:model="email_password" type="password" autocomplete="current-password"
+                                                           placeholder="Wajib diisi hanya bila mengubah email"
+                                                           @error('email_password') aria-invalid="true" @enderror
+                                                           class="st-field w-full pl-12 pr-4 py-3.5 text-base border border-amber-300 rounded-2xl bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/25 @error('email_password') border-red-400 bg-red-50 @enderror">
+                                                </div>
+                                                @error('email_password')
+                                                    <p class="mt-2 text-sm font-semibold text-red-600">{{ $message }}</p>
+                                                @else
+                                                    <p class="mt-2 text-sm text-amber-800">Mengubah email memerlukan konfirmasi sandi. Setelah email diganti, status verifikasi direset dan Anda perlu memverifikasi email baru.</p>
+                                                @enderror
+                                            </div>
                                             <div>
                                                 <label for="f-phone" class="block text-base font-extrabold text-brand-950 mb-2">Nomor WhatsApp / Telepon</label>
                                                 <div class="relative">
@@ -403,7 +417,7 @@
                                                 @else
                                                     <div class="mt-2 flex flex-wrap items-center gap-2">
                                                         <span class="text-sm text-gray-400">Format internasional:</span>
-                                                        <span class="px-2.5 py-0.5 rounded-full bg-ice-100 text-brand-700 text-sm font-extrabold tabular-nums" x-text="wa ? '+' + wa : '—'">—</span>
+                                                        <span class="px-2.5 py-0.5 rounded-full bg-ice-100 text-brand-700 text-sm font-extrabold tabular-nums" x-text="wa ? '+' + wa : '·'">·</span>
                                                     </div>
                                                 @enderror
                                             </div>
@@ -503,24 +517,9 @@
                                                         {!! $sic('x', 'w-3.5 h-3.5') !!} Kosongkan
                                                     </button>
                                                 </div>
-                                                <p class="mt-2.5 text-sm text-gray-400">Tidak dicetak di invoice — hanya membantu kurir menemukan lokasi Anda.</p>
+                                                <p class="mt-2.5 text-sm text-gray-400">Tidak dicetak di invoice · hanya membantu kurir menemukan lokasi Anda.</p>
                                             </div>
 
-                                            <div class="rounded-2xl bg-amber-50 border border-amber-200 p-4">
-                                                <label for="f-email-pw" class="block text-base font-extrabold text-amber-900 mb-2">Kata Sandi Anda</label>
-                                                <div class="relative">
-                                                    <span class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-amber-500">{!! $sic('lock', 'w-5 h-5') !!}</span>
-                                                    <input id="f-email-pw" wire:model="email_password" type="password" autocomplete="current-password"
-                                                           placeholder="Wajib diisi hanya bila mengubah email"
-                                                           @error('email_password') aria-invalid="true" @enderror
-                                                           class="st-field w-full pl-12 pr-4 py-3.5 text-base border border-amber-300 rounded-2xl bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/25 @error('email_password') border-red-400 bg-red-50 @enderror">
-                                                </div>
-                                                @error('email_password')
-                                                    <p class="mt-2 text-sm font-semibold text-red-600">{{ $message }}</p>
-                                                @else
-                                                    <p class="mt-2 text-sm text-amber-800">Mengubah email memerlukan konfirmasi sandi. Setelah email diganti, status verifikasi direset dan Anda perlu memverifikasi email baru.</p>
-                                                @enderror
-                                            </div>
 
                                             <div class="flex flex-wrap items-center gap-3 pt-1">
                                                 <button type="submit" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-brand-600 text-white text-base font-extrabold hover:bg-brand-700 shadow-md shadow-brand-900/20 hover:-translate-y-0.5 transition-all disabled:opacity-60" wire:loading.attr="disabled" wire:target="saveProfile">
@@ -559,18 +558,18 @@
                                             <div class="p-5 space-y-4">
                                                 <div>
                                                     <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-gray-400">Penerima</p>
-                                                    <p class="mt-1 text-lg font-extrabold text-brand-950 break-words" x-text="form.name.trim() || '—'">—</p>
+                                                    <p class="mt-1 text-lg font-extrabold text-brand-950 break-words" x-text="form.name.trim() || '·'">·</p>
                                                 </div>
                                                 <div>
                                                     <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-gray-400">Kontak</p>
-                                                    <p class="mt-1 text-base font-bold text-brand-700 tabular-nums" x-text="wa ? '+' + wa : '—'">—</p>
+                                                    <p class="mt-1 text-base font-bold text-brand-700 tabular-nums" x-text="wa ? '+' + wa : '·'">·</p>
                                                 </div>
                                                 <div>
                                                     <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-gray-400">Alamat Tujuan</p>
                                                     <div class="st-scroll mt-1 max-h-28 overflow-y-auto pr-1">
                                                         <p class="text-base leading-relaxed whitespace-pre-line break-words"
                                                            :class="form.address.trim() ? 'text-gray-700' : 'text-gray-400 italic'"
-                                                           x-text="form.address.trim() || 'Alamat belum diisi — lengkapi agar pesanan dapat dikirim.'"></p>
+                                                           x-text="form.address.trim() || 'Alamat belum diisi · lengkapi agar pesanan dapat dikirim.'"></p>
                                                     </div>
                                                 </div>
                                                 <div>
@@ -579,7 +578,7 @@
                                                         <span class="text-signal-700 shrink-0 mt-0.5">{!! $sic('pin', 'w-4 h-4') !!}</span>
                                                         <p class="text-base font-semibold text-brand-900 whitespace-pre-line break-words" x-text="form.address_detail"></p>
                                                     </div>
-                                                    <p x-show="form.address_detail.trim() === ''" class="mt-1 text-base text-gray-400 italic">Belum ada patokan — kurir akan menghubungi Anda.</p>
+                                                    <p x-show="form.address_detail.trim() === ''" class="mt-1 text-base text-gray-400 italic">Belum ada patokan · kurir akan menghubungi Anda.</p>
                                                 </div>
                                             </div>
 
@@ -757,11 +756,11 @@
                                 </div>
                                 <div>
                                     <p class="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-100/55">Bergabung</p>
-                                    <p class="mt-2 text-2xl font-extrabold tabular-nums">{{ $user->created_at?->format('d M Y') ?? '—' }}</p>
+                                    <p class="mt-2 text-2xl font-extrabold tabular-nums">{{ $user->created_at?->format('d M Y') ?? '·' }}</p>
                                 </div>
                                 <div>
                                     <p class="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-100/55">Diperbarui</p>
-                                    <p class="mt-2 text-2xl font-extrabold tabular-nums">{{ $user->updated_at?->format('d M Y') ?? '—' }}</p>
+                                    <p class="mt-2 text-2xl font-extrabold tabular-nums">{{ $user->updated_at?->format('d M Y') ?? '·' }}</p>
                                 </div>
                             </div>
 

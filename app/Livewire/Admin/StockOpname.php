@@ -380,7 +380,7 @@ class StockOpname extends Component
                     'status' => (string) $s->status,
                     'scope' => (string) $s->scope,
                     'created' => Carbon::parse($s->created_at)->format('d M Y, H:i'),
-                    'counter' => (string) (DB::table('users')->where('id', $s->counted_by)->value('name') ?? '—'),
+                    'counter' => (string) (DB::table('users')->where('id', $s->counted_by)->value('name') ?? '·'),
                 ];
 
                 foreach ($this->items as $i => $it) {
@@ -428,7 +428,7 @@ class StockOpname extends Component
                 'shrink' => (float) $s->shrinkage_value,
                 'created' => Carbon::parse($s->created_at)->format('d M Y, H:i'),
                 'posted' => $s->posted_at ? Carbon::parse($s->posted_at)->format('d M Y, H:i') : null,
-                'poster' => $s->posted_by ? (string) (DB::table('users')->where('id', $s->posted_by)->value('name') ?? '—') : null,
+                'poster' => $s->posted_by ? (string) (DB::table('users')->where('id', $s->posted_by)->value('name') ?? '·') : null,
                 'notes' => (string) ($s->notes ?? ''),
             ];
         }

@@ -182,7 +182,7 @@ class ProductionMonitor extends Component
                     'label' => $this->incText($inc, ['reason', 'title', 'type', 'category'], 'Kendala produksi'),
                     'note' => $this->incText($inc, ['description', 'notes', 'note'], ''),
                     'severity' => (string) (data_get($inc, 'severity') ?? 'normal'),
-                    'created' => data_get($inc, 'created_at') ? Carbon::parse(data_get($inc, 'created_at'))->format('d M Y, H:i') : '—',
+                    'created' => data_get($inc, 'created_at') ? Carbon::parse(data_get($inc, 'created_at'))->format('d M Y, H:i') : '·',
                 ];
             }
 
@@ -231,7 +231,7 @@ class ProductionMonitor extends Component
                 'incidents' => $open,
                 'incident_count' => count($open),
                 'items_count' => $o->items->count(),
-                'service' => (string) ($o->items->first()?->service?->name ?? '—'),
+                'service' => (string) ($o->items->first()?->service?->name ?? '·'),
                 'score' => $score,
             ];
         }
@@ -315,7 +315,7 @@ class ProductionMonitor extends Component
         $reason = trim($this->revisionReason);
 
         $line = '[REVISI DEADLINE ' . now()->format('d M Y H:i') . '] ' . $old . ' → ' . $new->format('d M Y')
-            . ' oleh ' . (auth()->user()->name ?? 'Owner') . ' — ' . $reason;
+            . ' oleh ' . (auth()->user()->name ?? 'Owner') . ' · ' . $reason;
 
         try {
             DB::transaction(function () use ($o, $new, $line, $oldRaw, $reason) {
@@ -517,8 +517,8 @@ class ProductionMonitor extends Component
             $cells = [
                 ['String', $r['invoice']], ['String', $r['customer']], ['String', $r['stage']],
                 ['String', $r['since']], ['String', $r['dwell']], ['String', $r['budget']],
-                ['String', $r['stuck'] ? 'YA' : 'tidak'], ['String', $r['deadline'] ?? '—'],
-                ['String', $r['overdue'] ?? ($r['remain'] ? 'sisa ' . $r['remain'] : '—')],
+                ['String', $r['stuck'] ? 'YA' : 'tidak'], ['String', $r['deadline'] ?? '·'],
+                ['String', $r['overdue'] ?? ($r['remain'] ? 'sisa ' . $r['remain'] : '·')],
                 ['Number', $r['total']], ['Number', $r['outstanding']],
                 ['Number', $r['incident_count']], ['String', $r['priority']], ['String', $r['service']],
             ];
@@ -623,8 +623,8 @@ class ProductionMonitor extends Component
                 'stuck' => $stuck,
                 'incident' => $inc,
                 'money' => round($money, 2),
-                'avg_late' => $late > 0 ? $this->fmtDur((int) round($lateSec / $late)) : '—',
-                'max_late' => $maxLate > 0 ? $this->fmtDur($maxLate) : '—',
+                'avg_late' => $late > 0 ? $this->fmtDur((int) round($lateSec / $late)) : '·',
+                'max_late' => $maxLate > 0 ? $this->fmtDur($maxLate) : '·',
             ],
             'hasFilter' => $this->search !== '' || $this->bucket !== 'all' || $this->stageFilter !== 'all',
         ]);

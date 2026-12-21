@@ -26,7 +26,7 @@ class ServiceBomItem extends Model
     public function material() { return $this->belongsTo(Material::class); }
 
     /**
-     * Persamaan 2.1 — kebutuhan kotor SATU komponen untuk SATU baris batch.
+     * Persamaan 2.1 · kebutuhan kotor SATU komponen untuk SATU baris batch.
      *
      *   Q basis luas = panjang × lebar × kuantitas (METER → m²)
      *   Q basis unit = kuantitas

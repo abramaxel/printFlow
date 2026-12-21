@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * T-1: Catatan MRP bertahap waktu, bucket HARIAN.
- * LAPORAN BACA-SAJA (S2) — tidak pernah menerbitkan PR; pemicu PR tetap UC-12.
+ * LAPORAN BACA-SAJA (S2) · tidak pernah menerbitkan PR; pemicu PR tetap UC-12.
  */
 class TimePhasedMrp
 {

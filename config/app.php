@@ -124,11 +124,13 @@ return [
     ],
 
     'brand' => [
-        'name' => env('BRAND_NAME', 'FC Murni Jaya'),
-        'logo' => env('BRAND_LOGO', ''),
-        'whatsapp' => env('BRAND_WHATSAPP', ''),
-        'address' => env('BRAND_ADDRESS', ''),
-        'hours' => env('BRAND_HOURS', 'Senin–Sabtu, 08.00–17.00'),
-    ],
+    'name' => 'Murni Jaya',
+    'logo' => '',
+    'whatsapp' => '6281234567890',
+    'address' => 'Jl. Waru No. 22C, Rawamangun, Pulogadung, Jakarta Timur',
+    'hours' => 'Senin-Sabtu, 08.00-17.00',
+    'phone' => '0812-3456-7890',
+    'email' => 'info@murnijaya.test',
+],
 
 ];

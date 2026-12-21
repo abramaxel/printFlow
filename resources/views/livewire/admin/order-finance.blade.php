@@ -48,10 +48,10 @@
                 </div>
 
                 @if($this->isPickup())
-                    <div class="p-3 bg-gray-50 border border-gray-200 rounded-lg text-sm text-gray-600">🏪 <strong>Pickup di toko</strong> — tanpa ongkos kirim (Rp 0).</div>
+                    <div class="p-3 bg-gray-50 border border-gray-200 rounded-lg text-sm text-gray-600">🏪 <strong>Pickup di toko</strong> · tanpa ongkos kirim (Rp 0).</div>
                 @else
                     <div>
-                        <label class="block mb-1 text-sm font-medium text-gray-700">Ongkos Kirim (Rp) — {{ ucfirst($order->shipping_method) }}</label>
+                        <label class="block mb-1 text-sm font-medium text-gray-700">Ongkos Kirim (Rp) · {{ ucfirst($order->shipping_method) }}</label>
                         <input type="number" wire:model.live="shipping_cost" min="0" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5">
                         @error('shipping_cost') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
                     </div>

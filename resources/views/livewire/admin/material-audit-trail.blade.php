@@ -57,7 +57,7 @@
                     <span class="text-[11px] font-bold text-emerald-100/55">{{ $period }}</span>
                 </div>
                 <h1 class="mt-3 text-2xl sm:text-3xl font-extrabold tracking-tight">Audit Trail Stok</h1>
-                <p class="mt-2 text-base text-emerald-100/75 max-w-2xl">Setiap perubahan stok tercatat: siapa, kapan, kenapa, berapa. Data movement tidak diubah di halaman ini — hanya dibaca, disaring, dan diekspor.</p>
+                <p class="mt-2 text-base text-emerald-100/75 max-w-2xl">Setiap perubahan stok tercatat: siapa, kapan, kenapa, berapa. Data movement tidak diubah di halaman ini · hanya dibaca, disaring, dan diekspor.</p>
 
                 <div class="mt-4 flex flex-wrap items-end gap-x-8 gap-y-3">
                     <div>

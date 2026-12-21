@@ -49,7 +49,7 @@ class OwnerCommandCenter extends Component
         $open = Invoice::where('status', '!=', 'paid')->with('order')->get()
             ->filter(fn($i) => $i->order && $i->order->status !== 'cancelled');
         $receivable = (float) $open->sum(fn($i) => max(0, (float)$i->total_amount - (float)$i->total_paid));
-        $overdue = $open->filter(fn($i) => $i->due_date && $i->due_date < $today);
+        $overdue = $open->filter(fn($i) => $i->due_date && \Carbon\Carbon::parse($i->due_date)->endOfDay()->isPast());
         $overdueValue = (float) $overdue->sum(fn($i) => max(0, (float)$i->total_amount - (float)$i->total_paid));
         $overdueCount = $overdue->count();
 

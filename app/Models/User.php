@@ -14,7 +14,7 @@ class User extends Authenticatable implements MustVerifyEmail
 {
     use HasFactory, Notifiable;
 
-    /** Taksonomi peran tunggal — selaras dengan middleware (T5-03). */
+    /** Taksonomi peran tunggal · selaras dengan middleware (T5-03). */
     public const ROLE_CUSTOMER    = 'customer';
     public const ROLE_ADMIN       = 'admin';
     public const ROLE_CS          = 'cs';
@@ -30,7 +30,7 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public const OWNER_ROLES = [self::ROLE_OWNER, self::ROLE_SUPER_ADMIN];
 
-    /** 'role' SENGAJA tidak fillable — cegah eskalasi hak via mass-assignment (T2-22). */
+    /** 'role' SENGAJA tidak fillable · cegah eskalasi hak via mass-assignment (T2-22). */
     protected $fillable = [
         'name', 'email', 'password', 'phone', 'address', 'address_detail',
         'company_name', 'customer_type', 'is_guest', 'tier', 'internal_notes',

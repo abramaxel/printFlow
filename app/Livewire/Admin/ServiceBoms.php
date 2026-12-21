@@ -375,7 +375,7 @@ class ServiceBoms extends Component
                 if ($this->schema['b_notes'])  $data[$this->schema['b_notes']] = trim($this->bomNotes) ?: null;
                 if ($this->schema['b_ver'])    $data[$this->schema['b_ver']] = $version;
 
-                // BARIS BARU — versi lama tidak disentuh
+                // BARIS BARU · versi lama tidak disentuh
                 $bomId = DB::table('service_boms')->insertGetId($data);
 
                 $itemCols = Schema::getColumnListing('service_bom_items');
@@ -409,7 +409,7 @@ class ServiceBoms extends Component
         }
     }
 
-    /** UC-06: tidak ada hapus fisik resep — hanya nonaktifkan, wajib alasan. */
+    /** UC-06: tidak ada hapus fisik resep · hanya nonaktifkan, wajib alasan. */
     public function deleteBom(): void
     {
         if (!$this->serviceId || !($this->schema['ready'] ?? false)) return;

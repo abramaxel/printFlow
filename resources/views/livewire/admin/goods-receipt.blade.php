@@ -130,7 +130,7 @@
                 <div class="flex items-center gap-4 min-w-0">
                     <span class="shrink-0 w-12 h-12 rounded-2xl flex items-center justify-center {{ count($approved) ? 'bg-signal-400 text-brand-950 gr-live' : 'bg-white/10 text-emerald-100/60' }}">{!! $gic('truck', 'w-6 h-6') !!}</span>
                     <div class="min-w-0">
-                        <p class="text-[11px] font-bold uppercase tracking-[0.22em] text-signal-300">Disetujui Owner — Menunggu Kedatangan</p>
+                        <p class="text-[11px] font-bold uppercase tracking-[0.22em] text-signal-300">Disetujui Owner · Menunggu Kedatangan</p>
                         <h2 class="mt-1 text-xl font-extrabold text-white tracking-tight">PR Siap Diterima</h2>
                         <p class="text-sm text-emerald-100/75">{{ count($approved) ? count($approved) . ' PR bisa langsung dicatat penerimaannya.' : 'Belum ada PR yang disetujui untuk diterima.' }}</p>
                     </div>
@@ -221,7 +221,7 @@
                         <div>
                             <label class="block text-sm font-extrabold text-brand-950 mb-1.5">Supplier <span class="text-red-500">*</span></label>
                             <select wire:model="supplier_id" class="gr-select w-full pl-4 pr-10 py-3 text-base border border-ice-300 rounded-xl bg-ice-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 cursor-pointer @error('supplier_id') border-red-400 bg-red-50 @enderror">
-                                <option value="">— Pilih Supplier —</option>
+                                <option value="">· Pilih Supplier ·</option>
                                 @foreach($suppliers as $s)
                                     <option value="{{ $s->id }}">{{ $s->name }}</option>
                                 @endforeach
@@ -240,9 +240,9 @@
                         <div>
                             <label class="block text-sm font-extrabold text-brand-950 mb-1.5">Tautkan ke PR</label>
                             <select wire:model.live="purchase_request_id" class="gr-select w-full pl-4 pr-10 py-3 text-base border border-ice-300 rounded-xl bg-ice-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 cursor-pointer">
-                                <option value="">— Pembelian langsung (tanpa PR) —</option>
+                                <option value="">· Pembelian langsung (tanpa PR) ·</option>
                                 @foreach($approved as $a)
-                                    <option value="{{ $a['id'] }}">{{ $a['number'] }} — {{ $a['material'] }}</option>
+                                    <option value="{{ $a['id'] }}">{{ $a['number'] }} · {{ $a['material'] }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -275,7 +275,7 @@
                                         <div class="sm:col-span-5">
                                             <label class="block text-xs font-bold text-gray-500 mb-1">Bahan</label>
                                             <select wire:model.live="items.{{ $i }}.material_id" class="gr-select w-full pl-3 pr-9 py-2.5 text-sm border border-ice-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 cursor-pointer">
-                                                <option value="">— Pilih —</option>
+                                                <option value="">· Pilih ·</option>
                                                 @foreach($catalog as $id => $m)
                                                     <option value="{{ $id }}">{{ $m['name'] }}</option>
                                                 @endforeach
@@ -317,16 +317,41 @@
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t-2 border-dashed border-ice-200 pt-5">
                         @foreach([['delivery_note_file', 'Scan Surat Jalan'], ['invoice_file', 'Scan Faktur Supplier']] as $f)
+                            @php
+                                $file = ${$f[0]};
+                                $isImg = $file && in_array(strtolower($file->getClientOriginalExtension()), ['jpg', 'jpeg', 'png']);
+                            @endphp
                             <div>
                                 <label class="block text-sm font-extrabold text-brand-950 mb-1.5">{{ $f[1] }} <span class="text-gray-400 font-semibold">(opsional)</span></label>
-                                <div class="relative rounded-xl border-2 border-dashed border-ice-300 bg-ice-50 p-4 text-center hover:border-brand-500 transition-colors cursor-pointer">
-                                    <input type="file" wire:model="{{ $f[0] }}" accept=".jpg,.jpeg,.png,.pdf" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
-                                    <span class="inline-flex text-brand-500">{!! $gic('clip', 'w-5 h-5') !!}</span>
-                                    <p class="mt-1 text-sm text-gray-500"><b class="text-brand-700">Klik untuk upload</b></p>
-                                    <p class="text-xs text-gray-400">JPG, PNG, PDF • maks 5MB</p>
+                                @error($f[0]) <p class="mb-1.5 text-xs font-semibold text-red-600">{{ $message }}</p> @enderror
+                                <div class="relative rounded-xl border-2 border-dashed border-ice-300 bg-ice-50/60 overflow-hidden">
+                                    <input id="up-{{ $f[0] }}" type="file" wire:model="{{ $f[0] }}" accept=".jpg,.jpeg,.png,.pdf" class="hidden">
+                                    <div wire:loading wire:target="{{ $f[0] }}" class="flex items-center gap-2 px-4 py-6 text-sm font-bold text-brand-700">
+                                        <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.4 0 0 5.4 0 12h4z"/></svg>
+                                        Mengupload {{ $f[1] }}…
+                                    </div>
+                                    @if($file)
+                                        <div wire:loading.remove wire:target="{{ $f[0] }}" class="flex items-center gap-3 px-4 py-3">
+                                            @if($isImg)
+                                                <img src="{{ $file->temporaryUrl() }}" class="w-12 h-12 rounded-lg object-cover border border-ice-300" alt="">
+                                            @else
+                                                <span class="w-12 h-12 rounded-lg bg-red-100 text-red-600 flex items-center justify-center text-[10px] font-extrabold">PDF</span>
+                                            @endif
+                                            <span class="min-w-0 flex-1">
+                                                <span class="block text-sm font-bold text-brand-950 truncate">{{ $file->getClientOriginalName() }}</span>
+                                                <span class="block text-xs text-emerald-600 font-semibold">{{ number_format($file->getSize() / 1024, 1) }} KB · berhasil diupload, siap disimpan</span>
+                                            </span>
+                                            <label for="up-{{ $f[0] }}" class="shrink-0 px-3 py-1.5 rounded-lg bg-white border border-ice-300 text-xs font-extrabold text-brand-700 hover:bg-ice-100 cursor-pointer">Ganti</label>
+                                            <button type="button" wire:click="$set('{{ $f[0] }}', null)" class="shrink-0 px-3 py-1.5 rounded-lg bg-red-50 border border-red-200 text-xs font-extrabold text-red-600 hover:bg-red-100">Hapus</button>
+                                        </div>
+                                    @else
+                                        <label for="up-{{ $f[0] }}" wire:loading.remove wire:target="{{ $f[0] }}" class="flex flex-col items-center gap-1 px-4 py-6 cursor-pointer hover:bg-ice-100 transition-colors">
+                                            <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
+                                            <span class="text-sm font-bold text-brand-800">Klik untuk upload</span>
+                                            <span class="text-xs text-gray-400">JPG, PNG, PDF · maks 5MB</span>
+                                        </label>
+                                    @endif
                                 </div>
-                                <div wire:loading wire:target="{{ $f[0] }}" class="mt-1.5 text-sm font-bold text-brand-700">Mengunggah...</div>
-                                @error($f[0]) <p class="mt-1.5 text-sm font-semibold text-red-600">{{ $message }}</p> @enderror
                             </div>
                         @endforeach
                     </div>
@@ -357,7 +382,7 @@
                 <p class="text-xs font-bold uppercase tracking-[0.22em] text-signal-300">Ringkasan BPB</p>
                 <div class="mt-4 space-y-2.5 text-sm">
                     <div class="flex justify-between gap-3"><span class="text-emerald-100/60">Baris barang</span><span class="font-bold tabular-nums">{{ count($items) }}</span></div>
-                    <div class="flex justify-between gap-3"><span class="text-emerald-100/60">Tanggal</span><span class="font-bold tabular-nums">{{ $receipt_date ? \Carbon\Carbon::parse($receipt_date)->format('d M Y') : '—' }}</span></div>
+                    <div class="flex justify-between gap-3"><span class="text-emerald-100/60">Tanggal</span><span class="font-bold tabular-nums">{{ $receipt_date ? \Carbon\Carbon::parse($receipt_date)->format('d M Y') : '·' }}</span></div>
                     <div class="flex justify-between gap-3"><span class="text-emerald-100/60">Tautan PR</span><span class="font-bold">{{ $purchase_request_id ? 'Ada' : 'Pembelian langsung' }}</span></div>
                 </div>
 
@@ -433,6 +458,8 @@
                            class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-600 text-white text-sm font-bold hover:bg-brand-700 transition-colors">
                             {!! $gic('print', 'w-4 h-4') !!} PDF
                         </a>
+                        @if($h['sj'])<a href="{{ $h['sj'] }}" target="_blank" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-ice-300 text-brand-700 text-sm font-bold hover:bg-ice-100 transition-colors">{!! $gic('note', 'w-4 h-4') !!} Surat Jalan</a>@endif
+                        @if($h['fak'])<a href="{{ $h['fak'] }}" target="_blank" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-ice-300 text-brand-700 text-sm font-bold hover:bg-ice-100 transition-colors">{!! $gic('note', 'w-4 h-4') !!} Faktur</a>@endif
                     </div>
                 </div>
             @empty

@@ -145,7 +145,7 @@
                         @endif
                         <div>
                             <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-100/55">Target Selesai</p>
-                            <p class="text-xl font-extrabold tabular-nums leading-none mt-1 {{ $days !== null && $days < 0 ? 'text-red-300' : ($days !== null && $days <= 2 ? 'text-amber-300' : 'text-white') }}">{{ $deadline ?? '—' }}</p>
+                            <p class="text-xl font-extrabold tabular-nums leading-none mt-1 {{ $days !== null && $days < 0 ? 'text-red-300' : ($days !== null && $days <= 2 ? 'text-amber-300' : 'text-white') }}">{{ $deadline ?? '·' }}</p>
                             @if($days !== null)
                                 <p class="text-[11px] text-emerald-100/55 mt-1 tabular-nums">{{ $days < 0 ? 'lewat ' . abs($days) . ' hari' : ($days === 0 ? 'hari ini' : $days . ' hari lagi') }}</p>
                             @endif
@@ -173,7 +173,7 @@
                         </a>
                     @endif
                     @if($canManage && $o->status === 'shipping')
-                        <button type="button" wire:click="markCompleted" wire:confirm="Tandai pesanan ini selesai dan sudah diserahkan ke pelanggan?"
+                        <button type="button" x-on:click="swalConfirm($el.dataset.msg, 'markCompleted', [], $wire)" data-msg="Tandai pesanan ini selesai dan sudah diserahkan ke pelanggan?"
                                 class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-brand-200 text-brand-950 text-sm font-extrabold hover:bg-brand-100 transition-colors">
                             {!! $oic('flag', 'w-4 h-4') !!} Tandai Selesai
                         </button>
@@ -224,18 +224,18 @@
                 <div class="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div class="rounded-2xl bg-ice-50 border border-ice-200 p-4">
                         <p class="text-[10px] font-bold uppercase tracking-wider text-gray-400 inline-flex items-center gap-1.5">{!! $oic('user', 'w-3 h-3') !!} Nama Pelanggan</p>
-                        <p class="mt-1 text-base font-extrabold text-brand-950">{{ $o->user->name ?? '—' }}</p>
+                        <p class="mt-1 text-base font-extrabold text-brand-950">{{ $o->user->name ?? '·' }}</p>
                         @if($o->user?->customer_type)
                             <span class="mt-1.5 inline-flex px-2 py-0.5 rounded bg-ice-200 text-brand-700 text-[9px] font-extrabold uppercase">{{ $o->user->customer_type === 'business' ? 'Bisnis / Perusahaan' : 'Perorangan' }}</span>
                         @endif
                     </div>
                     <div class="rounded-2xl bg-ice-50 border border-ice-200 p-4">
                         <p class="text-[10px] font-bold uppercase tracking-wider text-gray-400 inline-flex items-center gap-1.5">{!! $oic('mail', 'w-3 h-3') !!} Email</p>
-                        <p class="mt-1 text-base font-bold text-brand-950 break-all">{{ $o->user->email ?? '—' }}</p>
+                        <p class="mt-1 text-base font-bold text-brand-950 break-all">{{ $o->user->email ?? '·' }}</p>
                     </div>
                     <div class="rounded-2xl bg-ice-50 border border-ice-200 p-4">
                         <p class="text-[10px] font-bold uppercase tracking-wider text-gray-400 inline-flex items-center gap-1.5">{!! $oic('cal', 'w-3 h-3') !!} Tanggal Order</p>
-                        <p class="mt-1 text-base font-bold text-brand-950 tabular-nums">{{ $o->created_at?->format('d M Y, H:i') ?? '—' }}</p>
+                        <p class="mt-1 text-base font-bold text-brand-950 tabular-nums">{{ $o->created_at?->format('d M Y, H:i') ?? '·' }}</p>
                     </div>
                     <div class="rounded-2xl bg-ice-50 border border-ice-200 p-4">
                         <p class="text-[10px] font-bold uppercase tracking-wider text-gray-400 inline-flex items-center gap-1.5">{!! $oic($isPickup ? 'store' : 'truck', 'w-3 h-3') !!} Metode Serah Terima</p>
@@ -473,7 +473,7 @@
         </div>
 
         <div class="px-6 py-3 bg-ice-50 border-t border-ice-200 flex flex-wrap items-center gap-x-6 gap-y-2 text-[12px]">
-            <span class="inline-flex items-center gap-1.5 text-gray-600">{!! $oic('cal', 'w-3.5 h-3.5') !!} Estimasi selesai produksi: <b class="text-brand-950 tabular-nums">{{ $deadline ?? '—' }}</b></span>
+            <span class="inline-flex items-center gap-1.5 text-gray-600">{!! $oic('cal', 'w-3.5 h-3.5') !!} Estimasi selesai produksi: <b class="text-brand-950 tabular-nums">{{ $deadline ?? '·' }}</b></span>
             <span class="inline-flex items-center gap-1.5 text-gray-600">{!! $oic($isPickup ? 'store' : 'truck', 'w-3.5 h-3.5') !!} Metode: <b class="text-brand-950">{{ $shipLabel }}</b></span>
             <span class="ml-auto text-[11px] text-gray-400">Kolom Biaya SLA muncul bila pelanggan memilih pengerjaan dipercepat.</span>
         </div>
@@ -559,14 +559,14 @@
                                        class="os-num os-field w-full pl-11 pr-4 py-3 text-base font-extrabold tabular-nums border border-ice-300 rounded-xl bg-ice-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 @error('shippingCost') border-red-400 bg-red-50 @enderror">
                             </div>
                             @error('shippingCost') <p class="mt-1.5 text-xs font-semibold text-red-600">{{ $message }}</p> @enderror
-                            <p class="mt-1 text-[11px] text-gray-400">{{ $isPickup ? 'Ambil di toko — biasanya 0.' : 'Sesuaikan tarif kurir aktual.' }}</p>
+                            <p class="mt-1 text-[11px] text-gray-400">{{ $isPickup ? 'Ambil di toko · biasanya 0.' : 'Sesuaikan tarif kurir aktual.' }}</p>
                         </div>
                         <div>
                             <label class="block text-sm font-extrabold text-brand-950 mb-1.5">Jatuh Tempo (hari)</label>
-                            <input type="number" step="1" min="1" max="120" wire:model.live.debounce.300ms="dueDays"
+                            <input type="number" step="1" min="0" max="120" wire:model.live.debounce.300ms="dueDays"
                                    class="os-num os-field w-full px-4 py-3 text-base font-extrabold tabular-nums border border-ice-300 rounded-xl bg-ice-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 @error('dueDays') border-red-400 bg-red-50 @enderror">
                             @error('dueDays') <p class="mt-1.5 text-xs font-semibold text-red-600">{{ $message }}</p> @enderror
-                            <p class="mt-1 text-[11px] text-gray-400 tabular-nums">Tempo: {{ now()->addDays(max(1, (int) $dueDays))->format('d M Y') }}</p>
+                            <p class="mt-1 text-[11px] text-gray-400 tabular-nums">Tempo: {{ now()->addDays(max(0, (int) $dueDays))->format('d M Y') }} · 0 = hari ini (same-day)</p>
                         </div>
                         <div>
                             <label class="block text-sm font-extrabold text-brand-950 mb-1.5">Porsi DP (%)</label>
@@ -590,8 +590,7 @@
 
                     <p class="mt-3 text-[11px] text-gray-400">Seluruh harga sudah termasuk pajak (PPN). Tidak ada input pajak terpisah.</p>
 
-                    <button type="button" wire:click="generateInvoice"
-                            wire:confirm="Terbitkan invoice senilai Rp {{ number_format($previewGrand, 0, ',', '.') }} untuk pesanan ini?"
+                    <button type="button" x-on:click="swalConfirm($el.dataset.msg, 'generateInvoice', [], $wire)" data-msg="Terbitkan invoice senilai Rp {{ number_format($previewGrand, 0, ',', '.') }} untuk pesanan ini?"
                             class="mt-4 w-full inline-flex items-center justify-center gap-2 px-6 py-4 rounded-2xl bg-brand-600 text-signal-300 text-base font-extrabold hover:bg-brand-700 shadow-md shadow-brand-900/25 hover:-translate-y-0.5 transition-all disabled:opacity-60"
                             wire:loading.attr="disabled" wire:target="generateInvoice">
                         <span wire:loading.remove wire:target="generateInvoice" class="inline-flex items-center gap-2">{!! $oic('file', 'w-5 h-5') !!} Generate Invoice (Rp {{ number_format($previewGrand, 0, ',', '.') }})</span>
@@ -629,11 +628,11 @@
                                                 <a href="{{ $p['proof'] }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-ice-100 text-brand-800 text-[11px] font-bold hover:bg-ice-200 transition-colors">{!! $oic('eye', 'w-3.5 h-3.5') !!} Bukti</a>
                                             @endif
                                             @if($p['status'] === 'pending')
-                                                <button type="button" wire:click="verifyPayment({{ $p['id'] }})" wire:confirm="Verifikasi pembayaran Rp {{ number_format($p['amount'], 0, ',', '.') }}? Nominal akan dihitung ke tagihan."
+                                                <button type="button" x-on:click="swalConfirm($el.dataset.msg, 'verifyPayment', [{{ $p['id'] }}], $wire)" data-msg="Verifikasi pembayaran Rp {{ number_format($p['amount'], 0, ',', '.') }}? Nominal akan dihitung ke tagihan."
                                                         class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-signal-400 text-brand-950 text-[11px] font-extrabold hover:bg-signal-500 transition-colors">
                                                     {!! $oic('check', 'w-3.5 h-3.5') !!} Verifikasi
                                                 </button>
-                                                <button type="button" wire:click="rejectPayment({{ $p['id'] }})" wire:confirm="Tolak bukti pembayaran ini?"
+                                                <button type="button" x-on:click="swalConfirm($el.dataset.msg, 'rejectPayment', [{{ $p['id'] }}], $wire)" data-msg="Tolak bukti pembayaran ini?"
                                                         class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-red-50 text-red-600 text-[11px] font-bold hover:bg-red-100 transition-colors">
                                                     {!! $oic('x', 'w-3.5 h-3.5') !!} Tolak
                                                 </button>
@@ -663,7 +662,7 @@
                 @if(in_array($o->status, ['waiting_invoice', 'unpaid'], true))
                     <div class="mt-5 pt-5 border-t border-ice-200 flex flex-wrap items-center justify-between gap-3">
                         <p class="text-[12px] text-gray-500">Pesanan belum masuk produksi. Pembatalan aman dan tidak memakai bahan.</p>
-                        <button type="button" wire:click="cancelOrder" wire:confirm="Batalkan pesanan ini? Tindakan tercatat pada riwayat pesanan."
+                        <button type="button" x-on:click="swalConfirm($el.dataset.msg, 'cancelOrder', [], $wire)" data-msg="Batalkan pesanan ini? Tindakan tercatat pada riwayat pesanan."
                                 class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-red-50 border border-red-200 text-red-600 text-sm font-bold hover:bg-red-100 transition-colors">
                             {!! $oic('x', 'w-4 h-4') !!} Batalkan Pesanan
                         </button>
@@ -776,4 +775,5 @@
             </div>
         </div>
     @endif
+            <x-order-journey :order-id="$order->id ?? $o->id ?? $selectedOrder->id ?? $detailOrder->id ?? $detail->id ?? $showOrder->id ?? null" />
 </div>

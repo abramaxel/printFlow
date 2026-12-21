@@ -51,18 +51,18 @@
 
     $featHtml = '';
     foreach ([
-        ['box', 'MRP & ROP otomatis', 'Bahan dipesan sebelum habis'],
-        ['link', 'Invoice tanpa login', 'Klien bayar lewat tautan'],
-        ['shield', 'Approval berjenjang', 'Produksi ajuan, owner setuju'],
-        ['users', 'Akun perusahaan', 'Tim procurement satu pintu'],
+        ['box', 'Proses Cepat', 'Produksi kilat, jadi sesuai janji'],
+        ['link', 'Harga Termurah', 'Garansi selisih harga + 5%'],
+        ['shield', 'Kualitas Premium', 'Bahan & tinta terbaik, QC tiap batch'],
+        ['users', 'Gratis Desain', 'Layout + 2x revisi tanpa biaya'],
     ] as $f) {
-        $featHtml .= '<div class="rounded-2xl border border-white/12 bg-white/[.06] backdrop-blur-sm px-4 py-3.5">'
+        $featHtml .= '<div class="rounded-2xl border border-white/12 bg-white/[.06] backdrop-blur-sm px-4 py-3.5 transition duration-300 hover:-translate-y-1 hover:border-[rgba(200,236,63,.45)] hover:bg-white/[.1] hover:shadow-lg hover:shadow-black/20">'
             . '<span class="inline-flex w-8 h-8 rounded-lg items-center justify-center mb-2" style="background:rgba(200,236,63,.16);color:var(--lime)">'.$svg($P[$f[0]], 'w-4 h-4').'</span>'
             . '<p class="text-[13px] font-extrabold leading-tight">'.e($f[1]).'</p>'
             . '<p class="text-[11px] text-white/55 mt-0.5 leading-snug">'.e($f[2]).'</p></div>';
     }
 
-    $tags = ['MRP bahan baku','Invoice magic link','Approval berjenjang','Audit trail permanen','Batch FIFO','Multi-role akses','Cicilan / DP','Laporan delay'];
+    $tags = ['Banner & Backdrop', 'Kartu Nama', 'X-Banner', 'Roll Banner', 'Spanduk', 'Stiker & Label', 'Jersey Sublim', 'Totebag', 'Sablon Kaos', 'Undangan', 'Poster & Brosur', 'Buka 24 Jam'];
     $marquee = '';
     foreach (array_merge($tags, $tags) as $t) {
         $marquee .= '<span class="shrink-0 px-3 py-1.5 rounded-full border border-white/12 bg-white/[.05] text-[10.5px] font-bold text-white/60 whitespace-nowrap">'.e($t).'</span>';
@@ -98,7 +98,7 @@
             . '<span class="text-[11px] font-bold uppercase tracking-[.18em]" style="color:var(--ink-mute)">Belum punya akun</span>'
             . '<span class="flex-1 h-px" style="background:var(--ice-300)"></span></div>'
             . '<a href="'.$regUrl.'" class="ax-rise ax-btn mt-4 w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl text-[14px] font-extrabold bg-white border-2 hover:bg-ice-50" style="animation-delay:.28s;border-color:var(--press-600);color:var(--press-700)">'
-            . $iBuilding.' Daftarkan perusahaan</a>'
+            . $iBuilding.' Registrasi Akun</a>'
         : ($waAdmin
             ? '<div class="ax-rise mt-6 rounded-2xl border-2 border-dashed px-4 py-3.5 flex items-start gap-3" style="animation-delay:.24s;border-color:var(--ice-300)">'
                 . '<span class="shrink-0 mt-0.5" style="color:var(--press-500)">'.$iBuilding.'</span>'
@@ -118,7 +118,9 @@
         checkCaps(e){ this.caps = e.getModifierState && e.getModifierState('CapsLock'); } }"
      @@auth-shake.window="const c=document.getElementById('auth-card'); c?.classList.add('ax-shake'); setTimeout(()=>c?.classList.remove('ax-shake'),450)">
 
-    <section @mousemove="move($event)" class="ax-mesh ax-grain relative overflow-hidden min-h-[236px] lg:min-h-screen flex flex-col justify-between px-6 sm:px-10 lg:px-14 py-7 lg:py-12 text-white">
+    <section class="ax-mesh ax-grain relative overflow-hidden min-h-[236px] lg:min-h-screen flex flex-col justify-between px-6 sm:px-10 lg:px-14 py-7 lg:py-12 text-white xl:px-14 2xl:px-20 mj-left" x-data="{}" @pointermove="$el.style.setProperty('--mx', ($event.clientX - $el.getBoundingClientRect().left) + 'px'); $el.style.setProperty('--my', ($event.clientY - $el.getBoundingClientRect().top) + 'px')">
+<div class="pointer-events-none absolute inset-0 mj-spot" aria-hidden="true"></div>
+<style>.mj-spot{background:radial-gradient(420px circle at var(--mx,50%) var(--my,40%),rgba(200,236,63,.10),transparent 60%)}.ax-marquee:hover{animation-play-state:paused}.mj-stack{transition:filter .3s}.mj-stack:hover{filter:brightness(1.04)}.mj-left .mj-fluid{margin-inline:auto}</style>
         <div class="ax-halftone ax-pan absolute inset-0 opacity-[.22] pointer-events-none"></div>
         <div class="ax-drift absolute -top-28 -left-24 w-[26rem] h-[26rem] rounded-full blur-3xl pointer-events-none" style="background:rgba(34,211,238,.20)"></div>
         <div class="ax-drift absolute -bottom-32 -right-20 w-[24rem] h-[24rem] rounded-full blur-3xl pointer-events-none" style="background:rgba(240,70,140,.18);animation-delay:-9s"></div>
@@ -133,41 +135,108 @@
         <div class="relative ax-rise flex items-center gap-3">
             <span class="shrink-0 w-11 h-11 rounded-2xl flex items-center justify-center shadow-lg" style="background:var(--lime);color:var(--press-900)">{!! $iPrinter !!}</span>
             <div class="min-w-0">
-                <p class="text-base font-extrabold tracking-tight leading-none truncate">{{ $brand }}</p>
-                <p class="text-[10px] font-bold uppercase tracking-[.24em] mt-1" style="color:var(--lime)">Print Operations Platform</p>
+                <p class="text-base font-extrabold tracking-tight leading-none truncate uppercase">{{ $brand }}</p>
+                <p class="text-[10px] font-bold uppercase tracking-[.24em] mt-1" style="color:var(--lime)">Buka 24 Jam</p>
             </div>
         </div>
 
-        <div class="relative hidden lg:block mt-10">
+        <div class="relative hidden lg:block mt-10 mj-fluid w-full max-w-xl lg:max-w-2xl xl:max-w-3xl 2xl:max-w-4xl mx-auto">
             <p class="ax-rise text-[11px] font-bold uppercase tracking-[.28em] text-white/55" style="animation-delay:.06s">Untuk perusahaan &amp; procurement</p>
-            <h1 class="ax-rise mt-4 text-[2.7rem] xl:text-[3.35rem] font-extrabold leading-[1.04] tracking-tight max-w-[15ch]" style="animation-delay:.12s">Produksi cetak<br><span style="color:var(--lime)">terkendali penuh.</span></h1>
-            <p class="ax-rise mt-5 text-[15px] leading-relaxed text-white/70 max-w-[42ch]" style="animation-delay:.2s">Dari purchase request bahan sampai invoice perusahaan — satu alur, satu jejak audit, tanpa spreadsheet terpisah.</p>
+            <h1 class="ax-rise mt-4 text-[2.7rem] xl:text-[3.35rem] font-extrabold leading-[1.04] tracking-tight max-w-[15ch] xl:text-6xl 2xl:text-7xl" style="animation-delay:.12s">Cetak apa pun,<br><span style="color:var(--lime)">kami urus sampai jadi.</span></h1>
+            <p class="ax-rise mt-5 text-[15px] leading-relaxed text-white/70 max-w-[42ch]" style="animation-delay:.2s">Masuk untuk pesan ulang, pantau produksi, dan unduh invoice Anda. Tim Murni Jaya siap membantu 24 jam, pelanggan baru maupun lama.</p>
 
             <div class="ax-rise mt-8 grid grid-cols-2 gap-2.5 max-w-[30rem]" style="animation-delay:.28s">{!! $featHtml !!}</div>
 
             <div class="ax-rise relative mt-9 h-[168px] max-w-[27rem]" style="animation-delay:.36s" aria-hidden="true">
                 <div class="ax-sheet absolute inset-x-6 top-4 h-[132px] rounded-2xl bg-white/10 border border-white/15" style="--rot:-5deg"></div>
                 <div class="ax-sheet absolute inset-x-3 top-2 h-[140px] rounded-2xl bg-white/16 border border-white/20" style="--rot:-2deg;animation-delay:-2.4s"></div>
-                <div class="ax-sheet absolute inset-x-0 top-0 h-[150px] rounded-2xl bg-white shadow-2xl overflow-hidden" style="--rot:1.4deg;animation-delay:-4.8s">
-                    <div class="ax-sweep absolute inset-0 bg-gradient-to-r from-transparent via-white/60 to-transparent pointer-events-none"></div>
-                    <div class="relative px-5 py-4" style="color:var(--ink)">
-                        <div class="flex items-start justify-between gap-3 pb-2.5 border-b" style="border-color:var(--ice-300)">
-                            <div>
-                                <p class="text-[9px] font-bold uppercase tracking-[.2em]" style="color:var(--ink-mute)">Invoice Perusahaan</p>
-                                <p class="mono text-[13px] font-bold mt-0.5">INV-20261123-7NTA</p>
-                            </div>
-                            <span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase" style="background:rgba(200,236,63,.35);color:var(--press-800)">DP 50%</span>
-                        </div>
-                        <div class="mt-2.5 space-y-1.5 text-[11px]">
-                            <div class="flex justify-between"><span style="color:var(--ink-soft)">Backdrop 3x2 m - 12 pcs</span><span class="mono font-bold">Rp 4.320.000</span></div>
-                            <div class="flex justify-between"><span style="color:var(--ink-soft)">Kartu nama laminasi - 500</span><span class="mono font-bold">Rp 850.000</span></div>
-                        </div>
-                        <div class="mt-2.5 pt-2 border-t flex items-center justify-between" style="border-color:var(--ice-300)">
-                            <span class="text-[10px] font-bold uppercase tracking-wider" style="color:var(--ink-mute)">Tagihan tahap 1</span>
-                            <span class="mono text-[15px] font-extrabold" style="color:var(--press-700)">Rp 2.585.000</span>
-                        </div>
-                    </div>
-                </div>
+                <div class="select-none mj-stack"
+     x-data="{
+        i: 0, n: 4, y: 0, sy: 0, drag: false,
+        down(e){ this.drag = true; this.sy = e.clientY; if (this.$el.setPointerCapture) this.$el.setPointerCapture(e.pointerId); },
+        move(e){ if (this.drag) this.y = Math.max(-90, Math.min(140, e.clientY - this.sy)); },
+        up(){ if (!this.drag) return; this.drag = false; if (this.y > 60) this.next(); else if (this.y < -60) this.prev(); this.y = 0; },
+        next(){ this.i = (this.i + 1) % this.n; },
+        prev(){ this.i = (this.i + this.n - 1) % this.n; },
+        style(k){
+            const d = (k - this.i + this.n) % this.n;
+            const t = this.drag ? 'none' : 'all .45s cubic-bezier(.22,1,.36,1)';
+            if (d === 0) return { zIndex: 4, opacity: 1, transition: t, transform: 'translateY(' + this.y + 'px) rotate(' + (this.y / 50) + 'deg) scale(1)' };
+            if (d === 1) return { zIndex: 3, opacity: 1, transition: t, transform: 'translateY(10px) scale(.96) rotate(1.5deg)' };
+            if (d === 2) return { zIndex: 2, opacity: .7, transition: t, transform: 'translateY(20px) scale(.92) rotate(-1deg)' };
+            return { zIndex: 1, opacity: 0, transition: t, transform: 'translateY(28px) scale(.9)' };
+        }
+     }"
+     @pointerdown="down($event)" @pointermove="move($event)" @pointerup="up()" @pointercancel="up()"
+     style="touch-action:none">
+    <div class="relative h-44 sm:h-48 cursor-grab active:cursor-grabbing">
+        <div class="absolute inset-0 bg-white text-brand-950 rounded-2xl shadow-2xl shadow-brand-950/40 p-5 flex flex-col" :style="style(0)">
+            <div class="flex items-center justify-between gap-3">
+                <p class="text-[10px] font-extrabold uppercase tracking-[0.2em] text-brand-700/60">Promo Murni Jaya</p>
+                <span class="shrink-0 px-2 py-0.5 rounded-full bg-signal-400 text-brand-950 text-[10px] font-black">PROMO BARU</span>
+            </div>
+            <p class="mt-2 text-xl font-black leading-tight">Diskon 10% order pertama</p>
+            <p class="mt-1 text-[12px] text-brand-700/70">Pakai kode di bawah saat checkout invoice pertama Anda.</p>
+            <div class="mt-auto pt-2 border-t border-dashed border-brand-900/15 flex items-center justify-between">
+                <p class="text-[11px] font-bold text-brand-700/70">Kode promo</p>
+                <p class="text-sm font-black tracking-widest text-brand-800">MURNI10</p>
+            </div>
+        </div>
+        <div class="absolute inset-0 bg-white text-brand-950 rounded-2xl shadow-2xl shadow-brand-950/40 p-5 flex flex-col" :style="style(1)">
+            <div class="flex items-center justify-between gap-3">
+                <p class="text-[10px] font-extrabold uppercase tracking-[0.2em] text-brand-700/60">Promo Murni Jaya</p>
+                <span class="shrink-0 px-2 py-0.5 rounded-full bg-signal-400 text-brand-950 text-[10px] font-black">HEMAT</span>
+            </div>
+            <p class="mt-2 text-xl font-black leading-tight">Diskon tier s/d 15%</p>
+            <p class="mt-1 text-[12px] text-brand-700/70">Repeat order & volume naik, harga turun otomatis tiap bulan.</p>
+            <div class="mt-auto pt-2 border-t border-dashed border-brand-900/15 flex items-center justify-between">
+                <p class="text-[11px] font-bold text-brand-700/70">Hemat hingga</p>
+                <p class="text-sm font-black tabular-nums text-brand-800">Rp 1,2 jt/bln</p>
+            </div>
+        </div>
+        <div class="absolute inset-0 bg-white text-brand-950 rounded-2xl shadow-2xl shadow-brand-950/40 p-5 flex flex-col" :style="style(2)">
+            <div class="flex items-center justify-between gap-3">
+                <p class="text-[10px] font-extrabold uppercase tracking-[0.2em] text-brand-700/60">Promo Murni Jaya</p>
+                <span class="shrink-0 px-2 py-0.5 rounded-full bg-signal-400 text-brand-950 text-[10px] font-black">GRATIS</span>
+            </div>
+            <p class="mt-2 text-xl font-black leading-tight">Gratis desain & proof</p>
+            <p class="mt-1 text-[12px] text-brand-700/70">Order &ge; Rp 500 rb: layout + 2x revisi tanpa biaya desain.</p>
+            <div class="mt-auto pt-2 border-t border-dashed border-brand-900/15 flex items-center justify-between">
+                <p class="text-[11px] font-bold text-brand-700/70">Biaya desain</p>
+                <p class="text-sm font-black tabular-nums text-brand-800">Rp 0</p>
+            </div>
+        </div>
+        <div class="absolute inset-0 bg-white text-brand-950 rounded-2xl shadow-2xl shadow-brand-950/40 p-5 flex flex-col" :style="style(3)">
+            <div class="flex items-center justify-between gap-3">
+                <p class="text-[10px] font-extrabold uppercase tracking-[0.2em] text-brand-700/60">Promo Murni Jaya</p>
+                <span class="shrink-0 px-2 py-0.5 rounded-full bg-signal-400 text-brand-950 text-[10px] font-black">GARANSI</span>
+            </div>
+            <p class="mt-2 text-xl font-black leading-tight">Termurah & tepat waktu</p>
+            <p class="mt-1 text-[12px] text-brand-700/70">Selisih harga kami ganti + 5%. Telat deadline? Kompensasi 5%.</p>
+            <div class="mt-auto pt-2 border-t border-dashed border-brand-900/15 flex items-center justify-between">
+                <p class="text-[11px] font-bold text-brand-700/70">On-time rate</p>
+                <p class="text-sm font-black tabular-nums text-brand-800">98,4%</p>
+            </div>
+        </div>
+    </div>
+    <div class="mt-2 flex items-center justify-between gap-3">
+        <p class="flex items-center gap-1.5 text-[10px] font-bold text-emerald-100/70">
+            <svg class="w-3 h-3 animate-bounce" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3"/></svg>
+            Tarik kartu ke bawah untuk promo berikutnya
+        </p>
+        <div class="flex items-center gap-2">
+            <div class="flex items-center gap-1.5">
+                <template x-for="k in n" :key="k">
+                    <button type="button" @click="i = k - 1" :aria-label="'Promo ' + k"
+                            class="h-1.5 rounded-full transition-all"
+                            :class="i === k - 1 ? 'w-4 bg-signal-400' : 'w-1.5 bg-white/30 hover:bg-white/60'"></button>
+                </template>
+            </div>
+            
+            
+        </div>
+    </div>
+</div>
             </div>
         </div>
 
@@ -244,7 +313,7 @@
                 <p class="text-[12px] leading-snug" style="color:var(--ink-soft)">Setiap aktivitas tercatat pada jejak audit. Kami tidak pernah meminta kata sandi atau kode OTP Anda.{!! $supportLink !!}</p>
             </div>
 
-            <p class="mt-6 text-center text-[11px]" style="color:var(--ink-mute)">{{ date('Y') }} {{ $brand }} - Print Operations Platform</p>
+            <p class="mt-6 text-center text-[11px]" style="color:var(--ink-mute)">{{ date('Y') }} {{ $brand }} - Buka 24 Jam</p>
         </div>
     </section>
 </div>

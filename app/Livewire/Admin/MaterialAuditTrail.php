@@ -75,7 +75,7 @@ class MaterialAuditTrail extends Component
 
     public function subtypeLabel(string $s): string
     {
-        return self::SUBTYPE_LABELS[$s] ?? ($s !== '' ? $s : '—');
+        return self::SUBTYPE_LABELS[$s] ?? ($s !== '' ? $s : '·');
     }
 
     /** Tanda terhadap stok FISIK; reserve/release = 0. */
@@ -189,12 +189,12 @@ class MaterialAuditTrail extends Component
             'id' => (int) $r->id,
             'day' => $carbon ? $carbon->format('Y-m-d') : null,
             'day_label' => $carbon ? $carbon->translatedFormat('d M Y') : 'Tanpa tanggal',
-            'time' => $carbon ? $carbon->format('H:i') : '—',
-            'stamp' => $carbon ? $carbon->format('d M Y, H:i') : '—',
+            'time' => $carbon ? $carbon->format('H:i') : '·',
+            'stamp' => $carbon ? $carbon->format('d M Y, H:i') : '·',
             'material' => (string) ($mats[$r->material_id]->name ?? 'Bahan dihapus'),
             'unit' => (string) ($r->unit ?? ($mats[$r->material_id]->unit ?? 'm²')),
             'type' => $type,
-            'sub_type' => $sub !== '' ? $sub : '—',
+            'sub_type' => $sub !== '' ? $sub : '·',
             'sub_label' => $this->subtypeLabel($sub),
             'qty' => $qty,
             'signed' => $signed,
@@ -202,9 +202,9 @@ class MaterialAuditTrail extends Component
             'unit_cost' => $this->canSeeMoney ? (float) ($r->unit_cost ?? 0) : 0.0,
             'value' => $this->canSeeMoney ? (float) ($r->total_cost ?? 0) : 0.0,
             'balance_after' => $this->hasCol('balance_after') ? (float) ($r->balance_after ?? 0) : null,
-            'ref_type' => $refType ?: '—',
+            'ref_type' => $refType ?: '·',
             'ref_id' => $refId,
-            'ref_label' => trim($refType . ($refId ? ' #' . $refId : '')) ?: '—',
+            'ref_label' => trim($refType . ($refId ? ' #' . $refId : '')) ?: '·',
             'link' => $link,
             'notes' => (string) ($r->notes ?? ''),
             'user' => $actor,
@@ -232,7 +232,7 @@ class MaterialAuditTrail extends Component
     {
         $line = [
             $d['stamp'], $d['material'], $types[$d['type']][0] ?? ucfirst($d['type']),
-            $d['sub_label'], $d['signed'], $d['unit'], $d['balance_after'] ?? '—',
+            $d['sub_label'], $d['signed'], $d['unit'], $d['balance_after'] ?? '·',
         ];
         if ($this->canSeeMoney) $line = array_merge($line, [$d['unit_cost'], $d['value']]);
         return array_merge($line, [$d['ref_label'], $d['batch'], $d['user'], $d['notes']]);
@@ -287,7 +287,7 @@ class MaterialAuditTrail extends Component
                 $line = [
                     $d['stamp'], $d['material'], $types[$d['type']][0] ?? ucfirst($d['type']),
                     $d['sub_label'], number_format($d['signed'], 4, '.', ''), $d['unit'],
-                    $d['balance_after'] === null ? '—' : number_format($d['balance_after'], 4, '.', ''),
+                    $d['balance_after'] === null ? '·' : number_format($d['balance_after'], 4, '.', ''),
                 ];
                 if ($canMoney) {
                     $line[] = number_format($d['unit_cost'], 2, '.', '');
@@ -405,10 +405,10 @@ class MaterialAuditTrail extends Component
                 $detail['raw'] = [
                     'movement_id' => (int) $r->id,
                     'material_id' => (int) $r->material_id,
-                    'movement_date' => (string) ($r->movement_date ?? '—'),
-                    'balance_after' => $this->hasCol('balance_after') ? (string) ($r->balance_after ?? '—') : '—',
-                    'idempotency_key' => $this->hasCol('idempotency_key') ? (string) ($r->idempotency_key ?? '—') : '—',
-                    'created_at' => isset($r->created_at) ? Carbon::parse($r->created_at)->format('d M Y, H:i:s') : '—',
+                    'movement_date' => (string) ($r->movement_date ?? '·'),
+                    'balance_after' => $this->hasCol('balance_after') ? (string) ($r->balance_after ?? '·') : '·',
+                    'idempotency_key' => $this->hasCol('idempotency_key') ? (string) ($r->idempotency_key ?? '·') : '·',
+                    'created_at' => isset($r->created_at) ? Carbon::parse($r->created_at)->format('d M Y, H:i:s') : '·',
                 ];
             }
         }
@@ -416,7 +416,7 @@ class MaterialAuditTrail extends Component
         $period = $this->preset === 'all'
             ? 'Semua waktu'
             : ($this->dateFrom && $this->dateTo
-                ? Carbon::parse($this->dateFrom)->format('d M Y') . ' – ' . Carbon::parse($this->dateTo)->format('d M Y')
+                ? Carbon::parse($this->dateFrom)->format('d M Y') . ' - ' . Carbon::parse($this->dateTo)->format('d M Y')
                 : 'Rentang khusus');
 
         if (!$this->canSeeMoney) {

@@ -25,7 +25,7 @@
     <div class="header">
         <div>
             <h1>BUKTI PENERIMAAN BARANG (BPB)</h1>
-            <p class="muted">{{ config('app.brand.name', 'PrintOrder') }} — Dokumen internal & tanda terima untuk supplier</p>
+            <p class="muted">{{ config('app.brand.name', 'Murni Jaya') }} · Dokumen internal & tanda terima untuk supplier</p>
         </div>
         <div class="right">
             <strong>No: {{ $receipt->bpb_number }}</strong><br>
@@ -99,10 +99,31 @@
             <strong>Yang Menerima,</strong>
             <div class="space"></div>
             <p>( {{ $receipt->receiver->name ?? '______________________' }} )</p>
-            <p class="muted">Staf Gudang {{ config('app.brand.name', 'PrintOrder') }}</p>
+            <p class="muted">Staf Gudang {{ config('app.brand.name', 'Murni Jaya') }}</p>
         </div>
     </div>
 
-    <p class="footer">Dokumen dicetak otomatis oleh sistem pada {{ now()->format('d M Y, H:i') }} — {{ $receipt->bpb_number }}</p>
+    <p class="footer">Dokumen dicetak otomatis oleh sistem pada {{ now()->format('d M Y, H:i') }} · {{ $receipt->bpb_number }}</p>
+
+@php
+    $docs = [];
+    foreach (['delivery_note_file' => 'Surat Jalan', 'invoice_file' => 'Faktur Supplier'] as $fld => $lab) {
+        $path = $receipt->$fld;
+        if ($path && \Illuminate\Support\Facades\Storage::disk('public')->exists($path)) {
+            $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+            $mime = $ext === 'png' ? 'image/png' : (in_array($ext, ['jpg', 'jpeg']) ? 'image/jpeg' : null);
+            $docs[$lab] = $mime ? 'data:' . $mime . ';base64,' . base64_encode(\Illuminate\Support\Facades\Storage::disk('public')->get($path)) : null;
+        }
+    }
+@endphp
+@if(count($docs))
+    <div style="margin-top:24px; page-break-inside:avoid;">
+        <h3 style="font-size:14px; margin-bottom:8px;">Lampiran Dokumen Penerimaan</h3>
+        @foreach($docs as $lab => $uri)
+            <p style="font-size:11px; margin:6px 0 2px;"><b>{{ $lab }}</b></p>
+            @if($uri)<img src="{{ $uri }}" style="max-width:100%; max-height:420px; border:1px solid #ccc;" alt="{{ $lab }}">@else<span style="font-size:10px;">(format PDF — lihat file tersimpan)</span>@endif
+        @endforeach
+    </div>
+@endif
 </body>
 </html>

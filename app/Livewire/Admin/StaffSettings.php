@@ -122,7 +122,7 @@ class StaffSettings extends Component
             if (method_exists($u, 'sendEmailVerificationNotification')) {
                 try { $u->sendEmailVerificationNotification(); } catch (\Throwable $e) {}
             }
-            session()->flash('acc_success', 'Email diperbarui. Status verifikasi direset — silakan verifikasi email baru.');
+            session()->flash('acc_success', 'Email diperbarui. Status verifikasi direset · silakan verifikasi email baru.');
         } else {
             session()->flash('acc_success', 'Profil diperbarui. Nama dan kontak Anda langsung berlaku di seluruh sistem.');
         }
@@ -273,8 +273,8 @@ class StaffSettings extends Component
             'avatarUrl' => $this->avatarUrl(),
             'roleLabel' => $roleLabel,
             'access' => $access,
-            'joined' => $u->created_at ? Carbon::parse($u->created_at)->format('d M Y') : '—',
-            'updated' => $u->updated_at ? Carbon::parse($u->updated_at)->format('d M Y, H:i') : '—',
+            'joined' => $u->created_at ? Carbon::parse($u->created_at)->format('d M Y') : '·',
+            'updated' => $u->updated_at ? Carbon::parse($u->updated_at)->format('d M Y, H:i') : '·',
             'verified' => $verified,
             'statusLabel' => (string) ($u->status ?? 'active'),
         ]);

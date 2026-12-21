@@ -3,7 +3,7 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
             <h2 class="text-xl font-bold text-gray-900">🧭 Panel Operasional Owner</h2>
-            <p class="text-sm text-gray-500 mt-1">Purchasing, gudang, kepatuhan & CRM — terhubung ke modul yang sudah aktif.</p>
+            <p class="text-sm text-gray-500 mt-1">Purchasing, gudang, kepatuhan & CRM · terhubung ke modul yang sudah aktif.</p>
         </div>
         <button wire:click="$refresh" class="px-4 py-2 text-sm font-semibold rounded-lg bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 transition">🔄 Refresh</button>
     </div>

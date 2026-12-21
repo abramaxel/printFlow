@@ -29,7 +29,7 @@ class ShopSettings
         'shop_phone'           => '',
         'shop_email'           => '',
         'shop_address'         => '',
-        'shop_hours'           => 'Senin–Sabtu, 08.00–17.00',
+        'shop_hours'           => 'Senin-Sabtu, 08.00-17.00',
         'bank_name'            => '',
         'bank_account'         => '',
         'bank_holder'          => '',

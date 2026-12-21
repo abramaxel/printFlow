@@ -3,7 +3,7 @@
     $waRaw = preg_replace('/[^0-9]/', '', (string) (config('app.brand.whatsapp') ?: config('app.brand.phone') ?: ''));
     if ($waRaw !== '' && str_starts_with($waRaw, '0')) $waRaw = '62' . substr($waRaw, 1);
     $address   = (string) config('app.brand.address', '');
-    $hours     = (string) config('app.brand.hours', 'Senin–Sabtu, 08.00–17.00');
+    $hours     = (string) config('app.brand.hours', 'Senin-Sabtu, 08.00-17.00');
     $brandMail = config('app.brand.email');
     $openHour  = (int) config('app.brand.open_hour', 8);
     $closeHour = (int) config('app.brand.close_hour', 17);
@@ -34,7 +34,7 @@
         ['r' => 'customer.profile',   'i' => 'user',    'l' => 'Profil Saya'],
         ['r' => 'customer.settings',  'i' => 'cog',     'l' => 'Pengaturan Akun'],
     ];
-    $capabilities = ['Spanduk & Baliho', 'Backdrop & Wall Mural', 'Brosur & Flyer', 'Stiker & Cutting', 'Kartu Nama', 'Undangan'];
+    $capabilities = ['Banner & Backdrop', 'Kartu Nama', 'X-Banner', 'Roll Banner', 'Spanduk', 'Stiker & Label', 'Jersey Sublim', 'Totebag', 'Sablon Kaos', 'Undangan', 'Poster & Brosur', 'Buka 24 Jam'];
 @endphp
 
 <footer id="portal-footer" class="relative mt-14 text-white"
@@ -118,7 +118,7 @@
                     </div>
 
                     <p class="mt-5 text-base leading-relaxed text-emerald-100/70 max-w-sm">
-                        Sistem informasi percetakan terintegrasi — pesan, bayar, dan lacak produksi cetakan Anda dari satu tempat, kapan saja.
+                        Sistem informasi percetakan terintegrasi · pesan, bayar, dan lacak produksi cetakan Anda dari satu tempat, kapan saja.
                     </p>
 
                     {{-- Jam live + status buka/tutup --}}

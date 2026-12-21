@@ -231,7 +231,7 @@
             $dPdfDl = $dInv ? route('customer.invoices.download', $dInv->id) : null;
         @endphp
         <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-brand-950/60 backdrop-blur-sm" wire:click.self="closeDetail">
-            <div class="bg-white rounded-3xl shadow-2xl w-full max-w-2xl max-h-[85vh] overflow-y-auto">
+            <div class="bg-white rounded-3xl shadow-2xl w-full max-w-3xl max-h-[88vh] overflow-y-auto">
                 <div class="sticky top-0 bg-white px-6 py-5 border-b border-ice-200 flex items-start justify-between gap-4">
                     <div class="min-w-0">
                         <h3 class="text-xl font-extrabold text-brand-950 tracking-tight truncate">{{ $detailOrder->invoice_number }}</h3>
@@ -270,6 +270,7 @@
                             <a href="https://wa.me/{{ $contact['whatsapp'] }}?text={{ urlencode('Halo Admin, mohon terbitkan invoice untuk pesanan ' . $detailOrder->invoice_number . '.') }}" target="_blank" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3.5 bg-signal-400 text-brand-950 text-base font-extrabold rounded-xl hover:bg-signal-500 transition-colors">{!! $ic('chat', 'w-4 h-4') !!} Minta Invoice ke Admin</a>
                         @endif
                     </div>
+                    <x-order-journey :order-id="$detailOrder->id" />
                 </div>
             </div>
         </div>

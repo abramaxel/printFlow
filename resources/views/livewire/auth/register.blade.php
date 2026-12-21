@@ -43,9 +43,9 @@
 
     $featHtml = '';
     foreach ([
-        ['box', 'Stok & MRP terpantau', 'Bahan dipesan sebelum habis'],
-        ['link', 'Invoice tanpa login', 'Tim finance bayar lewat tautan'],
-        ['shield', 'Approval berjenjang', 'Ajuan produksi, owner setuju'],
+        ['box', 'Stok & MRP terpantau', 'Produksi kilat, jadi sesuai janji'],
+        ['link', 'Harga Termurah', 'Tim finance bayar lewat tautan'],
+        ['shield', 'Kualitas Premium', 'Ajuan produksi, owner setuju'],
         ['users', 'Satu akun perusahaan', 'Riwayat order terpusat'],
     ] as $f) {
         $featHtml .= '<div class="flex items-start gap-3 rounded-2xl border border-white/12 bg-white/[.06] px-4 py-3">'
@@ -162,6 +162,20 @@
                 <p class="mt-2 text-[14px]" style="color:var(--ink-soft)">Gratis. Verifikasi email {{ $ttlMinutes }} menit, langsung bisa order.</p>
 
                 <form wire:submit="submit" class="mt-6 space-y-4">
+    <div class="mb-6">
+        <label class="block text-[12.5px] font-extrabold mb-2">Jenis Akun</label>
+        <div class="grid grid-cols-2 gap-3">
+            <button type="button" wire:click="setType('business')" 
+                    class="px-4 py-3 rounded-xl border-2 font-bold text-sm transition-all {{ ($accountType ?? '') === 'business' ? 'border-press-500 bg-press-50 text-press-700' : 'border-ice-300 bg-white text-brand-800 hover:border-ice-400' }}">
+                <i class="fas fa-building mr-2"></i>Perusahaan
+            </button>
+            <button type="button" wire:click="setType('personal')"
+                    class="px-4 py-3 rounded-xl border-2 font-bold text-sm transition-all {{ ($accountType ?? '') === 'personal' ? 'border-press-500 bg-press-50 text-press-700' : 'border-ice-300 bg-white text-brand-800 hover:border-ice-400' }}">
+                <i class="fas fa-user mr-2"></i>Perorangan
+            </button>
+        </div>
+    </div>
+
                     <div>
                         <span class="block text-[12.5px] font-extrabold mb-2">Jenis akun</span>
                         <div class="grid grid-cols-2 gap-2.5">
@@ -187,7 +201,7 @@
                     </div>
 
                     <div>
-                        <label for="rg-name" class="block text-[12.5px] font-extrabold mb-1.5">Nama penanggung jawab <span class="text-red-500">*</span></label>
+                        <label for="rg-name" class="block text-[12.5px] font-extrabold mb-1.5">{{ ($accountType ?? '') === 'personal' ? 'Nama lengkap' : 'Nama lengkap' }} <span class="text-red-500">*</span></label>
                         <div class="relative">
                             <span class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none" style="color:var(--ink-mute)">{!! $iUser !!}</span>
                             <input id="rg-name" type="text" wire:model="name" maxlength="120" placeholder="Nama lengkap"
@@ -201,7 +215,7 @@
                             <label for="rg-email" class="block text-[12.5px] font-extrabold mb-1.5">Email <span class="text-red-500">*</span></label>
                             <div class="relative">
                                 <span class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none" style="color:var(--ink-mute)">{!! $iMail !!}</span>
-                                <input id="rg-email" type="email" wire:model="email" inputmode="email" autocomplete="username" placeholder="nama@perusahaan.co.id"
+                                <input id="rg-email" type="email" wire:model="email" inputmode="email" autocomplete="username" placeholder="{{ ($accountType ?? '') === 'personal' ? 'nama@email.com' : 'nama@email.com' }}"
                                        class="ax-field w-full pl-12 pr-4 py-3.5 text-[16px] rounded-2xl bg-white border {{ $b('email') }}">
                             </div>
                             {!! $err('email') !!}
@@ -257,7 +271,7 @@
 
                     <label class="flex items-start gap-3 cursor-pointer select-none">
                         <input type="checkbox" wire:model="agree" class="mt-0.5 w-5 h-5 rounded border-ice-300 shrink-0" style="accent-color:var(--press-600)">
-                        <span class="text-[12.5px] leading-snug" style="color:var(--ink-soft)">Saya menyetujui ketentuan layanan dan kebijakan privasi {{ $brand }}, serta memastikan data perusahaan yang diisi benar.</span>
+                        <span class="text-[12.5px] leading-snug" style="color:var(--ink-soft)">Saya menyetujui ketentuan layanan dan kebijakan privasi {{ $brand }}, serta memastikan data {{ ($accountType ?? '') === 'personal' ? 'diri' : 'perusahaan' }} yang diisi benar.</span>
                     </label>
                     {!! $err('agree') !!}
 
@@ -301,12 +315,12 @@
                 <span class="inline-flex w-20 h-20 rounded-3xl items-center justify-center mx-auto shadow-lg" style="background:var(--lime);color:var(--press-900)">{!! $iCheckBig !!}</span>
                 <h2 class="mt-5 text-[1.85rem] font-extrabold tracking-tight">Akun aktif</h2>
                 <p class="mt-2 text-[14px] max-w-[34ch] mx-auto" style="color:var(--ink-soft)">Email terverifikasi dan Anda sudah masuk. Silakan lengkapi pesanan pertama Anda.</p>
-                <button type="button" wire:click="finish" class="ax-btn mt-7 w-full inline-flex items-center justify-center gap-2 px-6 py-4 rounded-2xl text-[15px] font-extrabold shadow-lg" style="background:var(--press-700);color:var(--lime);box-shadow:0 12px 26px -12px rgba(10,63,51,.7)">Masuk ke portal {!! $iArrow !!}</button>
+                <a href="{{ route('customer.dashboard') }}" type="button"  class="ax-btn mt-7 w-full inline-flex items-center justify-center gap-2 px-6 py-4 rounded-2xl text-[15px] font-extrabold shadow-lg" style="background:var(--press-700);color:var(--lime);box-shadow:0 12px 26px -12px rgba(10,63,51,.7)">Masuk ke portal {!! $iArrow !!}</a>
             </div>
 
             <div class="ax-rise mt-7 rounded-2xl bg-white border border-ice-300 px-4 py-3.5 flex items-start gap-3" style="animation-delay:.2s">
                 <span class="shrink-0 mt-0.5" style="color:var(--press-500)">{!! $iShield !!}</span>
-                <p class="text-[12px] leading-snug" style="color:var(--ink-soft)">Data perusahaan hanya dipakai untuk penagihan dan pengiriman. Kami tidak pernah meminta kode OTP Anda.{!! $supportLink !!}</p>
+                <p class="text-[12px] leading-snug" style="color:var(--ink-soft)">Data {{ ($accountType ?? '') === 'personal' ? 'diri' : 'perusahaan' }} hanya dipakai untuk penagihan dan pengiriman. Kami tidak pernah meminta kode OTP Anda.{!! $supportLink !!}</p>
             </div>
         </div>
     </section>

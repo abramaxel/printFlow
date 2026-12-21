@@ -28,6 +28,14 @@ class ProductionScheduler
         return $d;
     }
 
+    private function nextWorkday(Carbon $from): Carbon
+    {
+        $d = $from->copy();
+        $wd = $this->workdays();
+        while (!in_array($d->dayOfWeek, $wd, true)) $d->addDay();
+        return $d;
+    }
+
     private function remainingDays(Order $o): float
     {
         $est = (float) ($o->estimated_work_days ?? 3);
@@ -59,26 +67,30 @@ class ProductionScheduler
     public function simulate(?int $forcePriorityId = null): array
     {
         $rows = [];
-        $cursor = now()->startOfDay();
         $pos = 1;
         foreach ($this->activeQueue($forcePriorityId) as $o) {
-            $rem = $this->remainingDays($o);
-            $cursor = $this->addWorkdays($cursor, (int) ceil($rem));
-            $rows[] = ['order' => $o, 'position' => $pos++, 'remaining' => $rem, 'eta' => $cursor->copy()];
+            $start = ($o->status === 'processing' && $o->production_started_at)
+                ? Carbon::parse($o->production_started_at)->startOfDay()
+                : $this->nextWorkday(now()->startOfDay());
+            $est = (int) ceil((float) ($o->estimated_work_days ?? 3));
+            $eta = $est > 0 ? $this->addWorkdays($start, $est) : $start->copy();
+            $rows[] = ['order' => $o, 'position' => $pos++, 'remaining' => (float) ($o->estimated_work_days ?? 3), 'eta' => $eta];
         }
         return $rows;
     }
 
+
     public function queueLoad(): array
     {
         $sim = $this->simulate();
-        $tail = count($sim) ? $sim[count($sim) - 1]['eta'] : now();
-        return [
-            'count' => count($sim),
-            'days' => (int) ceil(collect($sim)->sum('remaining')),
-            'next_free' => $tail->toDateString(),
-        ];
+        $count = count($sim);
+        $lanes = max(1, (int) config('printflow.parallel_lanes', 3));
+        $free = ($count < $lanes || !$count)
+            ? $this->nextWorkday(now()->startOfDay())
+            : collect($sim)->min('eta');
+        return ['count' => $count, 'lanes' => $lanes, 'days' => $count, 'next_free' => $free->toDateString(), 'parallel' => true];
     }
+
 
     /** Tulis ETA + posisi ke DB; auto-lepas hold bila tidak ada order prioritas aktif. */
     public function recalculateQueue(): void

@@ -54,6 +54,14 @@
         default => ucfirst((string) ($invoice->payment_method ?? '-')),
     };
 @endphp
+    {{-- WATERMARK STAMP LUNAS --}}
+    @if($isPaid)
+    <div style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-45deg); font-size: 120px; font-weight: bold; color: rgba(22, 163, 74, 0.08); z-index: -1; letter-spacing: 20px; pointer-events: none;">LUNAS</div>
+    @elseif($isPartial)
+    <div style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-45deg); font-size: 100px; font-weight: bold; color: rgba(217, 119, 6, 0.08); z-index: -1; letter-spacing: 15px; pointer-events: none;">DP</div>
+    @else
+    <div style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-45deg); font-size: 100px; font-weight: bold; color: rgba(220, 38, 38, 0.08); z-index: -1; letter-spacing: 15px; pointer-events: none;">BELUM LUNAS</div>
+    @endif
 
 {{-- HEADER --}}
 <table>
@@ -63,7 +71,7 @@
             <div class="muted small">
                 @if(config('app.brand.address')){{ config('app.brand.address') }}<br>@endif
                 @if(config('app.brand.whatsapp'))WA: {{ config('app.brand.whatsapp') }}<br>@endif
-                {{ config('app.brand.hours', 'Senin–Sabtu, 08.00–17.00') }}
+                {{ config('app.brand.hours', 'Senin-Sabtu, 08.00-17.00') }}
             </div>
         </td>
         <td style="width:45%; vertical-align:top;">
@@ -132,12 +140,10 @@
     </tbody>
 </table>
 
-{{-- TOTALS + STAMP --}}
-<table style="margin-top:12px;">
+{{-- TOTALS --}}
+<table style="margin-top:12px; width:100%;">
     <tr>
-        <td style="width:50%; vertical-align:middle;">
-            <span class="stamp {{ $stampClass }}">{{ $isPaid ? 'LUNAS' : ($isPartial ? 'DP' : 'BELUM LUNAS') }}</span>
-        </td>
+        <td style="width:50%;">&nbsp;</td>
         <td style="width:50%; vertical-align:top;">
             <table class="totals">
                 <tr><td class="muted">Subtotal</td><td class="right">Rp {{ number_format((float)($invoice->subtotal ?? 0), 0, ',', '.') }}</td></tr>

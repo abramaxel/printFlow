@@ -20,7 +20,7 @@ class ResetOtpMail extends Mailable
     public function envelope(): Envelope
     {
         $brand = (string) config('app.brand.name', config('app.name', 'FC Murni Jaya'));
-        return new Envelope(subject: 'Kode Pemulihan Kata Sandi — ' . $brand);
+        return new Envelope(subject: 'Kode Pemulihan Kata Sandi · ' . $brand);
     }
 
     public function content(): Content

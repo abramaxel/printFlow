@@ -77,7 +77,7 @@
                     </span>
                 </div>
                 <h1 class="mt-3 text-2xl sm:text-3xl font-extrabold tracking-tight">Monitor Produksi &amp; Laporan Delay</h1>
-                <p class="mt-2 text-base text-emerald-100/75 max-w-2xl">Management by exception — hanya pesanan bermasalah yang tampil. Setiap pesanan menunjukkan titik macet, pihak penanggung jawab, dan uang yang tertahan.</p>
+                <p class="mt-2 text-base text-emerald-100/75 max-w-2xl">Management by exception · hanya pesanan bermasalah yang tampil. Setiap pesanan menunjukkan titik macet, pihak penanggung jawab, dan uang yang tertahan.</p>
 
                 <div class="mt-4 flex flex-wrap items-end gap-x-8 gap-y-3">
                     <div>
@@ -187,7 +187,7 @@
                                     <p class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Deadline</p>
                                     <p class="text-base font-extrabold text-brand-950 tabular-nums">{{ $r['deadline'] ?? 'belum diatur' }}</p>
                                     <p class="text-xs font-extrabold {{ $r['late'] ? 'text-red-600' : ($r['risk'] ? 'text-amber-600' : 'text-gray-400') }}">
-                                        {{ $r['late'] ? 'LEWAT ' . $r['overdue'] : ($r['remain'] ? 'sisa ' . $r['remain'] : '—') }}
+                                        {{ $r['late'] ? 'LEWAT ' . $r['overdue'] : ($r['remain'] ? 'sisa ' . $r['remain'] : '·') }}
                                     </p>
                                 </div>
                             </div>

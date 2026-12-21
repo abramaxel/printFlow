@@ -39,6 +39,15 @@ class Register extends Component
     public int $cooldown = 0;
     public int $attemptsLeft = 5;
 
+    private function normPhone(string $raw): string
+    {
+        $d = preg_replace('/\D+/', '', $raw) ?? '';
+        if ($d === '') return '';
+        if (str_starts_with($d, '0')) $d = '62' . substr($d, 1);
+        elseif (str_starts_with($d, '8')) $d = '62' . $d;
+        return $d;
+    }
+
     public function mount(): void
     {
         if (Auth::check()) {
@@ -117,6 +126,15 @@ class Register extends Component
             'password.min' => 'Kata sandi minimal 8 karakter.',
             'agree.accepted' => 'Anda perlu menyetujui ketentuan layanan.',
         ]);
+        // UNIQUE PHONE (application-level, ramah)
+        $pn = $this->normPhone((string) $this->phone);
+        if ($pn !== '') {
+            $dup = \Illuminate\Support\Facades\DB::table('users')
+                ->whereRaw("regexp_replace(regexp_replace(coalesce(phone,''), '\\D', '', 'g'), '^(0)', '62') = ?", [$pn])
+                ->where('id', '!=', 0)->first();
+            if ($dup) { $this->addError('phone', 'Nomor ini sudah terdaftar.'); return; }
+        }
+
 
         $email = mb_strtolower(trim($this->email));
 

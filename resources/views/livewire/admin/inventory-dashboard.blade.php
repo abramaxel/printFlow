@@ -272,7 +272,7 @@
         @if($urgentCount === 0)
             <div class="px-6 py-8 text-center">
                 <span class="inline-flex w-14 h-14 rounded-full bg-signal-100 text-signal-600 items-center justify-center mx-auto">{!! $iic('shield', 'w-7 h-7') !!}</span>
-                <p class="mt-3 text-lg font-extrabold text-brand-950">Gudang aman — tidak ada tindakan mendesak</p>
+                <p class="mt-3 text-lg font-extrabold text-brand-950">Gudang aman · tidak ada tindakan mendesak</p>
                 <p class="mt-1 text-sm text-gray-500">Semua bahan di atas batas minimum dan tidak ada PR yang menunggu keputusan.</p>
             </div>
         @endif
@@ -313,7 +313,7 @@
                         @endforeach
                     </div>
                 @endif
-                {!! count($idle) ? '' : $empty('Perputaran sehat — tidak ada bahan mengendap.') !!}
+                {!! count($idle) ? '' : $empty('Perputaran sehat · tidak ada bahan mengendap.') !!}
             </div>
 
             <div>
@@ -327,7 +327,7 @@
                             <div class="px-6 py-2.5 flex items-center justify-between gap-3 border-l-4 {{ $b['days'] <= 7 ? 'border-l-red-500' : 'border-l-amber-400' }}">
                                 <div class="min-w-0">
                                     <p class="text-sm font-bold text-brand-950 truncate">{{ $b['batch'] }}</p>
-                                    <p class="text-[11px] text-gray-500 tabular-nums">{{ number_format($b['qty'], 2) }} · {{ $b['supplier'] ?: 'supplier —' }}</p>
+                                    <p class="text-[11px] text-gray-500 tabular-nums">{{ number_format($b['qty'], 2) }} · {{ $b['supplier'] ?: 'supplier ·' }}</p>
                                 </div>
                                 <div class="shrink-0 text-right">
                                     <p class="text-sm font-extrabold text-amber-700 tabular-nums">Rp {{ number_format($b['value'], 0, ',', '.') }}</p>
@@ -391,7 +391,7 @@
                     @if($peak > 0)
                         <div class="flex items-end gap-[3px] h-36 border-b-2 border-ice-200">
                             @foreach($series as $i => $d)
-                                <div class="flex-1 min-w-0 h-full flex items-end justify-center gap-[2px]" title="{{ $d['day'] }} — masuk {{ number_format($d['in'], 2) }}, keluar {{ number_format($d['out'], 2) }}">
+                                <div class="flex-1 min-w-0 h-full flex items-end justify-center gap-[2px]" title="{{ $d['day'] }} · masuk {{ number_format($d['in'], 2) }}, keluar {{ number_format($d['out'], 2) }}">
                                     <div class="iv-bar w-1/2 rounded-t bg-signal-400 hover:bg-signal-500 transition-colors" style="height: {{ $d['in_pct'] }}%; animation-delay: {{ min($i * 6, 320) }}ms"></div>
                                     <div class="iv-bar w-1/2 rounded-t bg-red-500 hover:bg-red-600 transition-colors" style="height: {{ $d['out_pct'] }}%; animation-delay: {{ min($i * 6 + 30, 350) }}ms"></div>
                                 </div>
@@ -431,7 +431,7 @@
                             @endforeach
                         </div>
                     @endif
-                    {!! count($composition) ? '' : $empty('Valuasi belum terbentuk — lengkapi harga master bahan.') !!}
+                    {!! count($composition) ? '' : $empty('Valuasi belum terbentuk · lengkapi harga master bahan.') !!}
                 </div>
             </div>
 
@@ -439,7 +439,7 @@
                 <div class="xl:col-span-7 p-6">
                     <div class="mb-4">
                         <p class="text-sm font-extrabold text-brand-950">{{ $mover_source === 'movement' ? 'Bahan Paling Banyak Dipakai' : 'Permintaan Produksi Aktif' }}</p>
-                        <p class="text-[11px] text-gray-500">{{ $mover_source === 'movement' ? 'Pemakaian nyata ' . $range . ' hari' : 'Belum ada pemakaian — ditampilkan kebutuhan pesanan berjalan' }}</p>
+                        <p class="text-[11px] text-gray-500">{{ $mover_source === 'movement' ? 'Pemakaian nyata ' . $range . ' hari' : 'Belum ada pemakaian · ditampilkan kebutuhan pesanan berjalan' }}</p>
                     </div>
                     @if(count($movers))
                         <div class="space-y-3">

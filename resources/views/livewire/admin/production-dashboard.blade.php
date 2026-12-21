@@ -218,7 +218,7 @@
                                             </span>
                                         </td>
                                         <td class="px-3 py-3 text-right">
-                                            <p class="text-[12px] font-bold tabular-nums {{ $q['late'] ? 'text-red-600' : ($q['soon'] ? 'text-amber-600' : 'text-brand-900') }}">{{ $q['deadline'] ?? '—' }}</p>
+                                            <p class="text-[12px] font-bold tabular-nums {{ $q['late'] ? 'text-red-600' : ($q['soon'] ? 'text-amber-600' : 'text-brand-900') }}">{{ $q['deadline'] ?? '·' }}</p>
                                             @if($q['days'] !== null)
                                                 <p class="text-[10px] font-bold tabular-nums {{ $q['late'] ? 'text-red-600' : ($q['soon'] ? 'text-amber-600' : 'text-gray-400') }}">
                                                     {{ $q['late'] ? 'lewat ' . abs($q['days']) . ' hari' : ($q['days'] === 0 ? 'hari ini' : $q['days'] . ' hari lagi') }}

@@ -127,7 +127,7 @@
                 </a>
                 <p class="mt-4 text-xs font-bold uppercase tracking-[0.24em] text-signal-300">Pengajuan Pembelian</p>
                 <h1 class="mt-2 text-3xl font-extrabold tracking-tight">Ajukan Purchase Request</h1>
-                <p class="mt-2 text-base text-emerald-100/75 max-w-2xl">Produksi mengajukan kebutuhan bahan. Persetujuan tetap di tangan owner — Anda membuat, menerima, dan memantau.</p>
+                <p class="mt-2 text-base text-emerald-100/75 max-w-2xl">Produksi mengajukan kebutuhan bahan. Persetujuan tetap di tangan owner · Anda membuat, menerima, dan memantau.</p>
             </div>
             <div class="rounded-2xl bg-white/5 border border-white/10 px-5 py-4 shrink-0">
                 <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-100/55">Nilai Menunggu Approval</p>
@@ -185,7 +185,7 @@
                             <p class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 border border-white/25 text-[11px] font-extrabold uppercase tracking-[0.2em] text-red-50">
                                 <span class="w-1.5 h-1.5 rounded-full bg-white {{ $ctxAllDone ? 'pr-tick' : '' }}"></span>
                                 @if($orderContext['low_count'] === 0) Bahan pesanan ini
-                                @elseif($ctxAllDone) {{ $orderContext['low_count'] }} bahan kurang — semua sudah diajukan
+                                @elseif($ctxAllDone) {{ $orderContext['low_count'] }} bahan kurang · semua sudah diajukan
                                 @else {{ $orderContext['actionable'] }} dari {{ $orderContext['low_count'] }} bahan belum diajukan @endif
                             </p>
                             <h2 class="mt-3 text-2xl sm:text-3xl font-extrabold tracking-tight">{{ $orderContext['invoice'] }}</h2>
@@ -257,7 +257,7 @@
                                         <div class="mt-2.5 flex gap-2">
                                             <button type="button" @click="goStatus()" class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-amber-300 text-xs font-bold text-amber-800 hover:bg-amber-100 transition-colors">{!! $ric('list', 'w-3.5 h-3.5') !!} Pantau</button>
                                             @if($r['pr_by_me'] && $r['pr_id'])
-                                                <button type="button" wire:click="cancelRequest({{ $r['pr_id'] }})" wire:confirm="Batalkan PR ini agar bisa diajukan ulang?"
+                                                <button type="button" x-on:click="swalConfirm($el.dataset.msg, 'cancelRequest', [{{ $r['pr_id'] }}], $wire)" data-msg="Batalkan PR ini agar bisa diajukan ulang?"
                                                         class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-red-50 border border-red-200 text-xs font-bold text-red-600 hover:bg-red-100 transition-colors">{!! $ric('undo', 'w-3.5 h-3.5') !!} Batalkan</button>
                                             @endif
                                         </div>
@@ -276,7 +276,7 @@
 
                 <p class="mt-6 flex items-center justify-center gap-2 text-sm font-bold text-red-50/80">
                     <span class="pr-nudge">{!! $ric('down', 'w-4 h-4') !!}</span>
-                    {{ $ctxAllDone ? 'Semua bahan pesanan ini sudah diajukan — pantau keputusan owner di bawah' : 'Klik Ajukan bahan ini — halaman otomatis turun & form terisi' }}
+                    {{ $ctxAllDone ? 'Semua bahan pesanan ini sudah diajukan · pantau keputusan owner di bawah' : 'Klik Ajukan bahan ini · halaman otomatis turun & form terisi' }}
                 </p>
             </div>
         </div>
@@ -297,7 +297,7 @@
                         <p class="text-[11px] font-bold uppercase tracking-[0.22em] {{ count($alerts) ? ($allSubmitted ? 'text-amber-200' : 'text-red-100') : 'text-signal-300' }}">
                             @if(!count($alerts)) Stok Produksi Sehat
                             @elseif($allSubmitted) Menunggu Keputusan Owner
-                            @else Zona Merah — Stok Produksi @endif
+                            @else Zona Merah · Stok Produksi @endif
                         </p>
                         <h2 class="mt-1 text-xl font-extrabold text-white tracking-tight">Alert Stok Produksi</h2>
                         <p class="text-sm {{ count($alerts) ? 'text-red-50/85' : 'text-emerald-100/75' }}">
@@ -313,7 +313,7 @@
                 </div>
 
                 @if($stats['actionable'] > 0)
-                    <button type="button" wire:click="requestAllCritical" wire:confirm="Ajukan PR untuk {{ $stats['actionable'] }} bahan kritis yang belum pending?"
+                    <button type="button" x-on:click="swalConfirm($el.dataset.msg, 'requestAllCritical', [], $wire)" data-msg="Ajukan PR untuk {{ $stats['actionable'] }} bahan kritis yang belum pending?"
                             class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-signal-400 text-brand-950 text-base font-extrabold hover:bg-signal-500 shadow-lg shadow-signal-400/25 hover:-translate-y-0.5 transition-all disabled:opacity-60"
                             wire:loading.attr="disabled" wire:target="requestAllCritical">
                         <span wire:loading.remove wire:target="requestAllCritical" class="inline-flex items-center gap-2">
@@ -399,7 +399,7 @@
                                     <div class="mt-2.5 flex gap-2">
                                         <button type="button" @click="goStatus()" class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-amber-300 text-xs font-bold text-amber-800 hover:bg-amber-50 transition-colors">{!! $ric('list', 'w-3.5 h-3.5') !!} Pantau</button>
                                         @if($a['pr_by_me'] && $a['pr_id'])
-                                            <button type="button" wire:click="cancelRequest({{ $a['pr_id'] }})" wire:confirm="Batalkan PR ini agar bisa diajukan ulang?"
+                                            <button type="button" x-on:click="swalConfirm($el.dataset.msg, 'cancelRequest', [{{ $a['pr_id'] }}], $wire)" data-msg="Batalkan PR ini agar bisa diajukan ulang?"
                                                     class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-red-50 border border-red-200 text-xs font-bold text-red-600 hover:bg-red-100 transition-colors">{!! $ric('undo', 'w-3.5 h-3.5') !!} Batalkan</button>
                                         @endif
                                     </div>
@@ -424,7 +424,7 @@
         @endif
     </div>
 
-    {{-- PR DISETUJUI — SIAP DITERIMA --}}
+    {{-- PR DISETUJUI · SIAP DITERIMA --}}
     <div id="pr-disetujui" class="relative overflow-hidden rounded-[2rem] shadow-xl shadow-brand-950/15 pr-rise">
         <div class="forest-hero relative overflow-hidden px-6 py-5">
             <div class="forest-dots absolute inset-0 opacity-50"></div>
@@ -435,7 +435,7 @@
                         {!! $ric('truck', 'w-6 h-6') !!}
                     </span>
                     <div class="min-w-0">
-                        <p class="text-[11px] font-bold uppercase tracking-[0.22em] text-signal-300">Disetujui Owner — Menunggu Barang</p>
+                        <p class="text-[11px] font-bold uppercase tracking-[0.22em] text-signal-300">Disetujui Owner · Menunggu Barang</p>
                         <h2 class="mt-1 text-xl font-extrabold text-white tracking-tight">PR Siap Diterima</h2>
                         <p class="text-sm text-emerald-100/75">
                             {{ $stats['incoming'] > 0 ? $stats['incoming'] . ' PR disetujui • ≈ Rp ' . number_format($stats['incoming_value'], 0, ',', '.') : 'Belum ada PR yang disetujui owner.' }}
@@ -490,7 +490,7 @@
                             </div>
                             @if($a['needed'])
                                 <p class="mt-1.5 inline-flex items-center gap-1.5 text-xs font-bold {{ $a['overdue'] ? 'text-red-600' : 'text-gray-500' }}">
-                                    {!! $ric('clock', 'w-3.5 h-3.5') !!} Dibutuhkan {{ $a['needed'] }}{{ $a['overdue'] ? ' — sudah terlewat' : '' }}
+                                    {!! $ric('clock', 'w-3.5 h-3.5') !!} Dibutuhkan {{ $a['needed'] }}{{ $a['overdue'] ? ' · sudah terlewat' : '' }}
                                 </p>
                             @endif
 
@@ -575,7 +575,7 @@
                         <div>
                             <label class="block text-sm font-extrabold text-brand-950 mb-1.5">Jumlah Diminta <span class="text-red-500">*</span></label>
                             <div class="relative">
-                                <input type="number" step="0.0001" min="0" wire:model.live.debounce.300ms="quantity"
+                                <input type="number" step="0.0001" min="0" wire:model.live="quantity"
                                        class="w-full px-4 py-3 text-base font-bold tabular-nums border border-ice-300 rounded-xl bg-ice-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 @error('quantity') border-red-400 bg-red-50 @enderror">
                                 @if($materialId)<span class="absolute inset-y-0 right-0 pr-3 flex items-center text-xs font-bold text-gray-400">{{ $picked['unit'] ?? '' }}</span>@endif
                             </div>
@@ -585,9 +585,9 @@
                         <div>
                             <label class="block text-sm font-extrabold text-brand-950 mb-1.5">Tingkat Urgensi</label>
                             <select wire:model="urgency" class="pr-select w-full pl-4 pr-10 py-3 text-base border border-ice-300 rounded-xl bg-ice-50 focus:outline-none focus:ring-2 focus:ring-brand-500/25 cursor-pointer">
-                                <option value="critical">Kritis — hentikan produksi</option>
-                                <option value="warning">Warning — segera</option>
-                                <option value="normal">Normal — rutin</option>
+                                <option value="critical">Kritis · hentikan produksi</option>
+                                <option value="warning">Warning · segera</option>
+                                <option value="normal">Normal · rutin</option>
                             </select>
                         </div>
                         <div>
@@ -696,7 +696,7 @@
                             @if($pr->needed_by_date)<p class="text-xs text-gray-400 tabular-nums">Butuh {{ $pr->needed_by_date->format('d M Y') }}</p>@endif
                         </div>
                         @if($pr->status === 'pending' && (int) $pr->requested_by === (int) $myId)
-                            <button type="button" wire:click="cancelRequest({{ $pr->id }})" wire:confirm="Batalkan pengajuan PR ini?"
+                            <button type="button" x-on:click="swalConfirm($el.dataset.msg, 'cancelRequest', [{{ $pr->id }}], $wire)" data-msg="Batalkan pengajuan PR ini?"
                                     class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-50 text-red-600 text-sm font-bold hover:bg-red-100 transition-colors">{!! $ric('x', 'w-3.5 h-3.5') !!} Batalkan</button>
                         @elseif(in_array($pr->status, ['approved', 'ordered']))
                             <a href="{{ route('admin.goods-receipt', ['pr_id' => $pr->id]) }}"

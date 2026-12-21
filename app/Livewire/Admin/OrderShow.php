@@ -228,7 +228,7 @@ class OrderShow extends Component
         $this->validate([
             'shippingCost' => 'required|numeric|min:0|max:100000000',
             'dpPercent' => 'required|numeric|min:1|max:99',
-            'dueDays' => 'required|integer|min:1|max:120',
+            'dueDays' => 'required|integer|min:0|max:120',
         ], [
             'shippingCost.required' => 'Ongkos kirim wajib diisi (isi 0 bila gratis).',
             'shippingCost.numeric' => 'Ongkos kirim harus berupa angka.',
@@ -320,7 +320,7 @@ class OrderShow extends Component
         if (!$inv) return;
 
         if ((string) ($inv->payment_method ?? 'transfer') !== 'cash') {
-            session()->flash('os_error', 'Pesanan ini dibayar non-tunai. Bukti dikirim pelanggan lewat tautan bayar — cukup verifikasi pada daftar bukti.');
+            session()->flash('os_error', 'Pesanan ini dibayar non-tunai. Bukti dikirim pelanggan lewat tautan bayar · cukup verifikasi pada daftar bukti.');
             return;
         }
 
@@ -758,7 +758,7 @@ class OrderShow extends Component
                 'method' => (string) ($p->payment_method ?? 'transfer'),
                 'notes' => (string) ($p->notes ?? ''),
                 'proof' => $url,
-                'created' => !empty($p->created_at) ? Carbon::parse($p->created_at)->format('d M Y, H:i') : '—',
+                'created' => !empty($p->created_at) ? Carbon::parse($p->created_at)->format('d M Y, H:i') : '·',
                 'verified' => !empty($p->verified_at) ? Carbon::parse($p->verified_at)->format('d M Y, H:i') : null,
             ];
         }
@@ -779,7 +779,7 @@ class OrderShow extends Component
                     'to' => $to,
                     'note' => $note,
                     'by' => $uid ? (string) (DB::table('users')->where('id', $uid)->value('name') ?? 'Sistem') : 'Sistem',
-                    'at' => !empty($h->created_at) ? Carbon::parse($h->created_at)->format('d M Y, H:i') : '—',
+                    'at' => !empty($h->created_at) ? Carbon::parse($h->created_at)->format('d M Y, H:i') : '·',
                 ];
             }
             return $out;

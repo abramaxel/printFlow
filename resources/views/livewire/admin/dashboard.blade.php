@@ -37,7 +37,7 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
             <h1 class="text-2xl font-bold text-gray-900">Dashboard Produksi</h1>
-            <p class="text-sm text-gray-500 mt-1">Pantau antrian lantai produksi, QC, dan kesiapan bahan — bukan metrik keuangan.</p>
+            <p class="text-sm text-gray-500 mt-1">Pantau antrian lantai produksi, QC, dan kesiapan bahan · bukan metrik keuangan.</p>
         </div>
         <div class="flex gap-2">
             <button wire:click="$refresh" class="px-4 py-2 text-sm font-semibold rounded-lg bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 transition">🔄 Refresh</button>
@@ -193,5 +193,5 @@
         </a>
     </div>
 
-    <p class="text-xs text-gray-400">ℹ️ Metrik keuangan (pendapatan/omzet) sengaja tidak ditampilkan di role Produksi — itu tersedia di Dashboard Owner. Dashboard ini fokus pada kesiapan kerja, antrian, dan bahan.</p>
+    <p class="text-xs text-gray-400">ℹ️ Metrik keuangan (pendapatan/omzet) sengaja tidak ditampilkan di role Produksi · itu tersedia di Dashboard Owner. Dashboard ini fokus pada kesiapan kerja, antrian, dan bahan.</p>
 </div>

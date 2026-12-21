@@ -35,3 +35,8 @@ _trash_*/
 
 # Arsip sesi kerja (tidak di-commit)
 tools/arsip-sesi/
+
+_arsip/
+*.bak-*
+*.old
+*~

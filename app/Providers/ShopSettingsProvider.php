@@ -24,7 +24,7 @@ class ShopSettingsProvider extends ServiceProvider
 
             config($brand);
         } catch (\Throwable $e) {
-            // Tabel belum ada / cache belum siap — biarkan config bawaan berjalan.
+            // Tabel belum ada / cache belum siap · biarkan config bawaan berjalan.
         }
     }
 }

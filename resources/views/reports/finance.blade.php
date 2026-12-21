@@ -14,7 +14,7 @@
   .num { text-align: right; } .bad { color: #b91c1c; font-weight: bold; } .muted { color: #89a; }
 </style></head>
 <body>
-  <h1>Laporan Keuangan — Kas Masuk & Piutang</h1>
+  <h1>Laporan Keuangan · Kas Masuk & Piutang</h1>
   <div class="meta">Dicetak {{ $generated_at->format('d M Y H:i') }} · kas periode {{ $from }} s/d {{ $to }} · piutang per hari ini</div>
 
   <table class="cards"><tr>
@@ -42,7 +42,7 @@
 
   <h2>A2 · Piutang per Pelanggan</h2>
   <table class="data">
-    <tr><th>Pelanggan</th><th class="num">Belum JT</th><th class="num">1–30</th><th class="num">31–60</th><th class="num">61–90</th><th class="num">&gt;90</th><th class="num">Total</th></tr>
+    <tr><th>Pelanggan</th><th class="num">Belum JT</th><th class="num">1-30</th><th class="num">31-60</th><th class="num">61-90</th><th class="num">&gt;90</th><th class="num">Total</th></tr>
     @forelse($receivables['per_customer'] as $c)
       <tr>
         <td>{{ $c['customer'] }}</td>

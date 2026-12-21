@@ -178,7 +178,7 @@ class Materials extends Component
             'cUnit.required' => 'Satuan wajib diisi (m2, pcs, roll, kg).',
             'cMin.required' => 'Batas minimum wajib diisi agar sistem bisa memperingatkan restock.',
             'cLead.required' => 'Lead time wajib diisi.',
-            'cHoldRate.max' => 'Tarif simpan berupa pecahan 0–1 (mis. 0.20 untuk 20%).',
+            'cHoldRate.max' => 'Tarif simpan berupa pecahan 0-1 (mis. 0.20 untuk 20%).',
         ]);
 
         if ((float) ($data['cMax'] ?? 0) > 0 && (float) $data['cMax'] < (float) $data['cMin']) {
@@ -310,7 +310,7 @@ class Materials extends Component
             'eName.unique' => 'Nama bahan sudah dipakai.',
             'eCategory.required' => 'Divisi produksi wajib dipilih.',
             'eMin.required' => 'Batas minimum wajib diisi.',
-            'eHoldRate.max' => 'Tarif simpan berupa pecahan 0–1.',
+            'eHoldRate.max' => 'Tarif simpan berupa pecahan 0-1.',
         ]);
 
         if ((float) ($data['eMax'] ?? 0) > 0 && (float) $data['eMax'] < (float) $data['eMin']) {
@@ -536,7 +536,7 @@ class Materials extends Component
         foreach ($materials as $m) {
             $id = (int) $m->id;
 
-            // S, B, U, R, N — rumus identik dengan model
+            // S, B, U, R, N · rumus identik dengan model
             $s = D::of($m->stock);
             $b = $m->is_batch_tracked ? D::of($blocked[$id] ?? 0) : D::of(0);
             $u = D::max(0, D::sub($s, $b));
@@ -764,9 +764,9 @@ class Materials extends Component
                             default => 0,   // reserve/release tidak mengubah fisik
                         };
                         return [
-                            'date' => !empty($x->movement_date) ? Carbon::parse($x->movement_date)->format('d M Y') : '—',
+                            'date' => !empty($x->movement_date) ? Carbon::parse($x->movement_date)->format('d M Y') : '·',
                             'type' => $type,
-                            'sub' => $sub !== '' ? $sub : '—',
+                            'sub' => $sub !== '' ? $sub : '·',
                             'qty' => $sign === 0 ? 0.0 : ($sign < 0 ? -abs($q) : abs($q)),
                             'value' => (float) ($x->total_cost ?? 0),
                             'note' => (string) ($x->notes ?? ''),
@@ -785,7 +785,7 @@ class Materials extends Component
                             'qty' => (float) $x->remaining_quantity,
                             'cost' => (float) $x->unit_cost,
                             'status' => (string) $x->status,
-                            'received' => $x->received_date ? Carbon::parse($x->received_date)->format('d M Y') : '—',
+                            'received' => $x->received_date ? Carbon::parse($x->received_date)->format('d M Y') : '·',
                             'expiry' => $x->expiry_date ? Carbon::parse($x->expiry_date)->format('d M Y') : null,
                             'days' => $x->expiry_date ? (int) now()->startOfDay()->diffInDays(Carbon::parse($x->expiry_date)->startOfDay(), false) : null,
                         ])->all();

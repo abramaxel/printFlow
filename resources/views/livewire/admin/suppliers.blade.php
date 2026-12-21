@@ -431,7 +431,7 @@
                     @if($hasActive)
                         <label class="inline-flex items-center gap-3 px-4 py-3 rounded-xl border-2 cursor-pointer transition-colors {{ $cActive ? 'border-signal-400 bg-signal-100/50' : 'border-ice-300 bg-white' }}">
                             <input type="checkbox" wire:model="cActive" class="w-5 h-5 rounded border-ice-400 text-signal-500 focus:ring-signal-400 cursor-pointer">
-                            <span class="text-sm font-extrabold {{ $cActive ? 'text-signal-700' : 'text-gray-500' }}">{{ $cActive ? 'Aktif — bisa dipilih saat penerimaan barang' : 'Simpan nonaktif dulu' }}</span>
+                            <span class="text-sm font-extrabold {{ $cActive ? 'text-signal-700' : 'text-gray-500' }}">{{ $cActive ? 'Aktif · bisa dipilih saat penerimaan barang' : 'Simpan nonaktif dulu' }}</span>
                         </label>
                     @endif
                     <div class="flex flex-wrap gap-2.5 pt-1">
@@ -506,7 +506,7 @@
                     @if($hasActive)
                         <label class="inline-flex items-center gap-3 px-4 py-3 rounded-xl border-2 cursor-pointer transition-colors {{ $eActive ? 'border-signal-400 bg-signal-100/50' : 'border-ice-300 bg-white' }}">
                             <input type="checkbox" wire:model="eActive" class="w-5 h-5 rounded border-ice-400 text-signal-500 focus:ring-signal-400 cursor-pointer">
-                            <span class="text-sm font-extrabold {{ $eActive ? 'text-signal-700' : 'text-gray-500' }}">{{ $eActive ? 'Aktif — muncul di pilihan penerimaan' : 'Nonaktif — disembunyikan dari transaksi baru' }}</span>
+                            <span class="text-sm font-extrabold {{ $eActive ? 'text-signal-700' : 'text-gray-500' }}">{{ $eActive ? 'Aktif · muncul di pilihan penerimaan' : 'Nonaktif · disembunyikan dari transaksi baru' }}</span>
                         </label>
                     @endif
                     <div class="flex flex-wrap gap-2.5">
@@ -606,9 +606,9 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div class="rounded-2xl bg-white border border-ice-200 p-5 space-y-2.5 text-sm">
                             <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-gray-400">Kontak</p>
-                            <div class="flex justify-between gap-3"><span class="text-gray-500">Narahubung</span><span class="font-bold text-right">{{ $detail['contact'] ?: '—' }}</span></div>
-                            <div class="flex justify-between gap-3"><span class="text-gray-500">Telepon</span><span class="font-bold tabular-nums">{{ $detail['phone'] ?: '—' }}</span></div>
-                            <div class="flex justify-between gap-3"><span class="text-gray-500">Email</span><span class="font-bold text-right break-all">{{ $detail['email'] ?: '—' }}</span></div>
+                            <div class="flex justify-between gap-3"><span class="text-gray-500">Narahubung</span><span class="font-bold text-right">{{ $detail['contact'] ?: '·' }}</span></div>
+                            <div class="flex justify-between gap-3"><span class="text-gray-500">Telepon</span><span class="font-bold tabular-nums">{{ $detail['phone'] ?: '·' }}</span></div>
+                            <div class="flex justify-between gap-3"><span class="text-gray-500">Email</span><span class="font-bold text-right break-all">{{ $detail['email'] ?: '·' }}</span></div>
                             @if($detail['wa'])
                                 <a href="https://wa.me/{{ $detail['wa'] }}?text={{ urlencode('Halo ' . ($detail['contact'] ?: $detail['name']) . ', kami FC Murni Jaya. Ingin menanyakan ketersediaan dan harga bahan baku. Terima kasih.') }}"
                                    target="_blank" rel="noopener"
@@ -617,10 +617,10 @@
                         </div>
                         <div class="rounded-2xl bg-white border border-ice-200 p-5 space-y-2.5 text-sm">
                             <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-gray-400">Riwayat Relasi</p>
-                            <div class="flex justify-between gap-3"><span class="text-gray-500">Didaftarkan</span><span class="font-bold tabular-nums">{{ $detail['created'] ?? '—' }}</span></div>
-                            <div class="flex justify-between gap-3"><span class="text-gray-500">BPB pertama</span><span class="font-bold tabular-nums">{{ $detail['first'] ?? '—' }}</span></div>
-                            <div class="flex justify-between gap-3"><span class="text-gray-500">BPB terakhir</span><span class="font-bold tabular-nums">{{ $detail['last'] ?? '—' }}</span></div>
-                            <div class="flex justify-between gap-3"><span class="text-gray-500">Jeda sejak terakhir</span><span class="font-extrabold tabular-nums {{ $detail['recency'] !== null && $detail['recency'] > 90 ? 'text-amber-600' : '' }}">{{ $detail['recency'] === null ? '—' : $detail['recency'] . ' hari' }}</span></div>
+                            <div class="flex justify-between gap-3"><span class="text-gray-500">Didaftarkan</span><span class="font-bold tabular-nums">{{ $detail['created'] ?? '·' }}</span></div>
+                            <div class="flex justify-between gap-3"><span class="text-gray-500">BPB pertama</span><span class="font-bold tabular-nums">{{ $detail['first'] ?? '·' }}</span></div>
+                            <div class="flex justify-between gap-3"><span class="text-gray-500">BPB terakhir</span><span class="font-bold tabular-nums">{{ $detail['last'] ?? '·' }}</span></div>
+                            <div class="flex justify-between gap-3"><span class="text-gray-500">Jeda sejak terakhir</span><span class="font-extrabold tabular-nums {{ $detail['recency'] !== null && $detail['recency'] > 90 ? 'text-amber-600' : '' }}">{{ $detail['recency'] === null ? '·' : $detail['recency'] . ' hari' }}</span></div>
                             <div class="flex justify-between gap-3"><span class="text-gray-500">Pembelian tahun ini</span><span class="font-bold tabular-nums">Rp {{ number_format($detail['year_total'], 0, ',', '.') }}</span></div>
                         </div>
                     </div>

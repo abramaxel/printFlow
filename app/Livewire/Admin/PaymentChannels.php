@@ -41,7 +41,7 @@ class PaymentChannels extends Component
         $this->qrisPath = (string) ($v['qris_image'] ?? '') ?: null;
     }
 
-    /** Dihitung setiap permintaan — bukan disimpan di properti private. */
+    /** Dihitung setiap permintaan · bukan disimpan di properti private. */
     private function cols(): array
     {
         return Schema::hasTable('shop_settings') ? Schema::getColumnListing('shop_settings') : [];

@@ -223,7 +223,7 @@
                     <div>
                         <label class="block text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1">Target Divisi</label>
                         <select wire:model.live="targetCategory" class="cr-select w-full pl-3 pr-9 py-2.5 text-xs font-bold text-brand-800 border border-ice-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 cursor-pointer">
-                            <option value="all">— belum ditetapkan —</option>
+                            <option value="all">· belum ditetapkan ·</option>
                             @foreach($categories as $cat)
                                 <option value="{{ $cat['id'] }}">{{ $cat['name'] }}</option>
                             @endforeach
@@ -232,7 +232,7 @@
                     <div>
                         <label class="block text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1">Target Tipe</label>
                         <select wire:model.live="targetAudience" class="cr-select w-full pl-3 pr-9 py-2.5 text-xs font-bold text-brand-800 border border-ice-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 cursor-pointer">
-                            <option value="all">— belum ditetapkan —</option>
+                            <option value="all">· belum ditetapkan ·</option>
                             <option value="business">Bisnis / Organisasi</option>
                             <option value="personal">Perorangan</option>
                         </select>
@@ -244,7 +244,7 @@
                         <p class="text-[10px] font-bold uppercase tracking-wider {{ $fitTone === 'ok' ? 'text-signal-700' : ($fitTone === 'bad' ? 'text-red-500' : 'text-amber-600') }}">Skor Kesesuaian Omzet</p>
                         <p class="mt-1 text-4xl font-extrabold tabular-nums {{ $fitTone === 'ok' ? 'text-brand-950' : ($fitTone === 'bad' ? 'text-red-600' : 'text-amber-700') }}">{{ $fitScore }}%</p>
                         <p class="mt-2 text-sm font-bold {{ $fitTone === 'ok' ? 'text-brand-900' : ($fitTone === 'bad' ? 'text-red-700' : 'text-amber-800') }}">
-                            {{ $fitTone === 'ok' ? 'Sudah sesuai target market.' : ($fitTone === 'bad' ? 'Belum sesuai — basis pelanggan menyimpang dari target.' : 'Setengah jalan — perlu mengarahkan akuisisi.') }}
+                            {{ $fitTone === 'ok' ? 'Sudah sesuai target market.' : ($fitTone === 'bad' ? 'Belum sesuai · basis pelanggan menyimpang dari target.' : 'Setengah jalan · perlu mengarahkan akuisisi.') }}
                         </p>
                     </div>
                     <div class="mt-4 space-y-2.5 text-sm">
@@ -363,12 +363,12 @@
                                     <div>
                                         <p class="text-[9px] font-bold uppercase tracking-wider text-gray-400">Terakhir</p>
                                         <p class="text-sm font-bold text-brand-900 tabular-nums leading-tight">{{ $p['last_order'] ?? 'belum order' }}</p>
-                                        <p class="text-[10px] tabular-nums {{ $p['recency'] !== null && $p['recency'] > 45 ? 'text-amber-600 font-bold' : 'text-gray-400' }}">{{ $p['recency'] === null ? '—' : $p['recency'] . ' hari lalu' }}</p>
+                                        <p class="text-[10px] tabular-nums {{ $p['recency'] !== null && $p['recency'] > 45 ? 'text-amber-600 font-bold' : 'text-gray-400' }}">{{ $p['recency'] === null ? '·' : $p['recency'] . ' hari lalu' }}</p>
                                     </div>
                                     <div>
                                         <p class="text-[9px] font-bold uppercase tracking-wider text-gray-400">Kebiasaan</p>
-                                        <p class="text-xs font-bold text-brand-950 leading-tight truncate">{{ $p['top_cat'] ?? '—' }}</p>
-                                        <p class="text-[10px] text-gray-500 truncate">{{ $p['top_sla'] ?? '—' }} · {{ $p['pickup_share'] }}% pickup</p>
+                                        <p class="text-xs font-bold text-brand-950 leading-tight truncate">{{ $p['top_cat'] ?? '·' }}</p>
+                                        <p class="text-[10px] text-gray-500 truncate">{{ $p['top_sla'] ?? '·' }} · {{ $p['pickup_share'] }}% pickup</p>
                                     </div>
                                 </div>
                             </div>
@@ -381,8 +381,8 @@
                                     <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 text-[10px] font-extrabold">{!! $cic('money', 'w-3 h-3') !!} Piutang Rp {{ number_format($p['outstanding'], 0, ',', '.') }}</span>
                                 @endif
                                 @if($p['needs_promote'])
-                                    <button type="button" wire:click="promote({{ $p['id'] }})" wire:confirm="Naikkan tier pelanggan ini ke {{ strtoupper($p['recommended']) }} berdasarkan nilai transaksinya?"
-                                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-signal-400 text-brand-950 text-[10px] font-extrabold hover:bg-signal-500 transition-colors">{!! $cic('crown', 'w-3 h-3') !!} Layak {{ strtoupper($p['recommended']) }} — naikkan</button>
+                                    <button type="button" x-on:click="swalConfirm($el.dataset.msg, 'promote', [{{ $p['id'] }}], $wire)" data-msg="Naikkan tier pelanggan ini ke {{ strtoupper($p['recommended']) }} berdasarkan nilai transaksinya?"
+                                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-signal-400 text-brand-950 text-[10px] font-extrabold hover:bg-signal-500 transition-colors">{!! $cic('crown', 'w-3 h-3') !!} Layak {{ strtoupper($p['recommended']) }} · naikkan</button>
                                 @endif
                                 @if($p['guest'])
                                     <span class="px-2.5 py-1 rounded-lg bg-ice-200 text-brand-700 text-[10px] font-extrabold uppercase">Guest</span>
@@ -433,7 +433,7 @@
                                     <div class="h-2 rounded-full bg-white/15 overflow-hidden">
                                         <div class="cr-wide h-full rounded-full bg-signal-400" style="width: {{ $l['bar'] }}%; animation-delay: {{ $i * 60 }}ms"></div>
                                     </div>
-                                    <p class="mt-0.5 text-[10px] text-emerald-100/55">{{ $l['orders'] }} order · {{ $l['top_cat'] ?? '—' }}</p>
+                                    <p class="mt-0.5 text-[10px] text-emerald-100/55">{{ $l['orders'] }} order · {{ $l['top_cat'] ?? '·' }}</p>
                                 </div>
                             @endforeach
                         </div>
@@ -504,9 +504,9 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div class="rounded-2xl bg-white border border-ice-200 p-5 space-y-2.5 text-sm">
                             <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-gray-400">Kebiasaan Pembelian</p>
-                            <div class="flex justify-between gap-3"><span class="text-gray-500">Divisi dominan</span><span class="font-bold text-right">{{ $detail['top_cat'] ?? '—' }}</span></div>
-                            <div class="flex justify-between gap-3"><span class="text-gray-500">Layanan favorit</span><span class="font-bold text-right">{{ $detail['top_svc'] ?? '—' }}</span></div>
-                            <div class="flex justify-between gap-3"><span class="text-gray-500">SLA favorit</span><span class="font-bold text-right">{{ $detail['top_sla'] ?? '—' }}</span></div>
+                            <div class="flex justify-between gap-3"><span class="text-gray-500">Divisi dominan</span><span class="font-bold text-right">{{ $detail['top_cat'] ?? '·' }}</span></div>
+                            <div class="flex justify-between gap-3"><span class="text-gray-500">Layanan favorit</span><span class="font-bold text-right">{{ $detail['top_svc'] ?? '·' }}</span></div>
+                            <div class="flex justify-between gap-3"><span class="text-gray-500">SLA favorit</span><span class="font-bold text-right">{{ $detail['top_sla'] ?? '·' }}</span></div>
                             <div class="flex justify-between gap-3"><span class="text-gray-500">Porsi kilat</span><span class="font-bold tabular-nums">{{ $detail['rush_share'] }}%</span></div>
                             <div class="flex justify-between gap-3"><span class="text-gray-500">Ambil di toko</span><span class="font-bold tabular-nums">{{ $detail['pickup_share'] }}%</span></div>
                             <div class="flex justify-between gap-3"><span class="text-gray-500">Total luas cetak</span><span class="font-bold tabular-nums">{{ number_format($detail['area'], 2) }} m²</span></div>
@@ -515,11 +515,11 @@
                         <div class="rounded-2xl bg-white border border-ice-200 p-5 space-y-2.5 text-sm">
                             <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-gray-400">Relasi &amp; Kontak</p>
                             <div class="flex justify-between gap-3"><span class="text-gray-500">Bergabung</span><span class="font-bold tabular-nums">{{ $detail['joined'] }}</span></div>
-                            <div class="flex justify-between gap-3"><span class="text-gray-500">Order pertama</span><span class="font-bold tabular-nums">{{ $detail['first_order'] ?? '—' }}</span></div>
-                            <div class="flex justify-between gap-3"><span class="text-gray-500">Order terakhir</span><span class="font-bold tabular-nums">{{ $detail['last_order'] ?? '—' }}</span></div>
+                            <div class="flex justify-between gap-3"><span class="text-gray-500">Order pertama</span><span class="font-bold tabular-nums">{{ $detail['first_order'] ?? '·' }}</span></div>
+                            <div class="flex justify-between gap-3"><span class="text-gray-500">Order terakhir</span><span class="font-bold tabular-nums">{{ $detail['last_order'] ?? '·' }}</span></div>
                             <div class="flex justify-between gap-3"><span class="text-gray-500">Frekuensi</span><span class="font-bold tabular-nums">{{ $detail['freq'] }} order/bulan</span></div>
-                            <div class="flex justify-between gap-3"><span class="text-gray-500">Jeda rata-rata</span><span class="font-bold tabular-nums">{{ $detail['gap'] ? $detail['gap'] . ' hari' : '—' }}</span></div>
-                            <div class="flex justify-between gap-3"><span class="text-gray-500">Telepon</span><span class="font-bold tabular-nums">{{ $detail['phone'] ?: '—' }}</span></div>
+                            <div class="flex justify-between gap-3"><span class="text-gray-500">Jeda rata-rata</span><span class="font-bold tabular-nums">{{ $detail['gap'] ? $detail['gap'] . ' hari' : '·' }}</span></div>
+                            <div class="flex justify-between gap-3"><span class="text-gray-500">Telepon</span><span class="font-bold tabular-nums">{{ $detail['phone'] ?: '·' }}</span></div>
                             <div class="flex justify-between gap-3"><span class="text-gray-500">30 hari terakhir</span><span class="font-bold tabular-nums">Rp {{ number_format($detail['cur'], 0, ',', '.') }}</span></div>
                         </div>
                     </div>

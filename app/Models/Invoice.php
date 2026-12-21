@@ -121,7 +121,7 @@ class Invoice extends Model
                 'service'       => optional($item->service)->name ?? '-',
                 'material'      => optional($item->material)->name ?? '-',
                 'size'          => optional($item->size)->name ?? '-',
-                'duration'      => $snapName ?: ($liveName ?: '—'),
+                'duration'      => $snapName ?: ($liveName ?: '·'),
                 'duration_days' => $snapDays ?? $liveDays,
                 'multiplier'    => (float) $item->duration_multiplier,
                 'unit_service'  => $unitService,

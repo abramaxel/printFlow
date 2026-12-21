@@ -252,7 +252,7 @@
                             <div class="flex flex-wrap items-start justify-between gap-4">
                                 <div class="min-w-0">
                                     <p class="text-[11px] font-bold uppercase tracking-[0.22em] {{ $bomExists ? 'text-signal-600' : 'text-amber-600' }}">
-                                        {{ $bomExists ? 'Resep tersimpan • versi ' . max(1, $bomVersion) : 'Resep baru — belum disimpan' }}
+                                        {{ $bomExists ? 'Resep tersimpan • versi ' . max(1, $bomVersion) : 'Resep baru · belum disimpan' }}
                                     </p>
                                     <h2 class="mt-1 text-2xl font-extrabold text-brand-950 tracking-tight">{{ $selected['name'] }}</h2>
                                     <div class="mt-2 flex flex-wrap items-center gap-2">
@@ -386,7 +386,7 @@
                                                         <label class="block text-xs font-bold text-gray-500 mb-1">Bahan Baku</label>
                                                         <select wire:model.live="items.{{ $i }}.material_id"
                                                                 class="bm-select w-full pl-3 pr-9 py-2.5 text-sm font-bold border border-ice-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 cursor-pointer @error('items.'.$i.'.material_id') border-red-400 bg-red-50 @enderror">
-                                                            <option value="">— Pilih bahan —</option>
+                                                            <option value="">· Pilih bahan ·</option>
                                                             @foreach($catalog as $id => $cm)
                                                                 <option value="{{ $id }}">{{ $cm['name'] }}{{ $cm['active'] ? '' : ' (nonaktif)' }}</option>
                                                             @endforeach
@@ -487,7 +487,7 @@
                                         {!! $bic('undo', 'w-4 h-4') !!} Muat Ulang
                                     </button>
                                     @if($bomExists)
-                                        <button type="button" wire:click="deleteBom" wire:confirm="Hapus seluruh resep layanan ini? MRP tidak akan menghitung kebutuhan bahan untuk layanan ini."
+                                        <button type="button" x-on:click="swalConfirm($el.dataset.msg, 'deleteBom', [], $wire)" data-msg="Hapus seluruh resep layanan ini? MRP tidak akan menghitung kebutuhan bahan untuk layanan ini."
                                                 class="inline-flex items-center gap-2 px-5 py-4 rounded-2xl bg-red-50 border border-red-300 text-red-600 text-base font-bold hover:bg-red-100 transition-colors">
                                             {!! $bic('trash', 'w-4 h-4') !!} Hapus Resep
                                         </button>

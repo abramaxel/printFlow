@@ -91,7 +91,7 @@ final class Decimal
         return self::round(self::of($v));
     }
 
-    /** Bulatkan KE ATAS ke bilangan bulat — hanya untuk satuan pcs. */
+    /** Bulatkan KE ATAS ke bilangan bulat · hanya untuk satuan pcs. */
     public static function ceilToInt(int|float|string $v): string
     {
         $s = self::of($v);

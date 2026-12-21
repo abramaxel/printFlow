@@ -144,12 +144,12 @@
                         <div class="min-w-0">
                             <p class="text-[11px] font-bold uppercase tracking-[0.22em] text-amber-200">Tinjau Sebelum Koreksi</p>
                             <h2 class="text-lg font-extrabold tracking-tight">{{ $issueTotal }} ukuran luasnya belum sesuai hitungan</h2>
-                            <p class="text-sm text-amber-50/80">Hitungan sudah memperhitungkan isi per lembar. Bila masih menyimpang, kemungkinan pembulatan atau salah input — periksa dulu bila nilainya besar.</p>
+                            <p class="text-sm text-amber-50/80">Hitungan sudah memperhitungkan isi per lembar. Bila masih menyimpang, kemungkinan pembulatan atau salah input · periksa dulu bila nilainya besar.</p>
                         </div>
                     </div>
                     <div class="flex flex-wrap gap-2 shrink-0">
                         <button type="button" wire:click="$set('statusFilter','issue')" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/12 border border-white/20 text-sm font-bold hover:bg-white/20 transition-colors">{!! $zic('search', 'w-4 h-4') !!} Lihat daftarnya</button>
-                        <button type="button" wire:click="fixAllAreas" wire:confirm="Koreksi luas semua ukuran agar sesuai (dimensi × isi per lembar)? Harga pesanan baru mengikuti nilai yang benar, pesanan lama tidak berubah."
+                        <button type="button" x-on:click="swalConfirm($el.dataset.msg, 'fixAllAreas', [], $wire)" data-msg="Koreksi luas semua ukuran agar sesuai (dimensi × isi per lembar)? Harga pesanan baru mengikuti nilai yang benar, pesanan lama tidak berubah."
                                 class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-signal-400 text-brand-950 text-sm font-extrabold hover:bg-signal-500 transition-colors disabled:opacity-60"
                                 wire:loading.attr="disabled" wire:target="fixAllAreas">
                             <span wire:loading.remove wire:target="fixAllAreas" class="inline-flex items-center gap-1.5">{!! $zic('wrench', 'w-4 h-4') !!} Koreksi Semua</span>
@@ -332,7 +332,7 @@
                                             </div>
                                             <div class="flex items-center gap-1.5">
                                                 @if($r['mismatch'])
-                                                    <button type="button" wire:click="fixArea({{ $r['id'] }})" wire:confirm="Koreksi luas ukuran ini menjadi {{ number_format($r['computed'], 4) }} m² (dimensi × {{ $r['units'] }} pcs)? Harga pesanan baru akan mengikuti."
+                                                    <button type="button" x-on:click="swalConfirm($el.dataset.msg, 'fixArea', [{{ $r['id'] }}], $wire)" data-msg="Koreksi luas ukuran ini menjadi {{ number_format($r['computed'], 4) }} m² (dimensi × {{ $r['units'] }} pcs)? Harga pesanan baru akan mengikuti."
                                                             title="Koreksi luas sesuai dimensi × isi"
                                                             class="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-amber-500 text-white text-[11px] font-extrabold hover:bg-amber-600 transition-colors">{!! $zic('wrench', 'w-3 h-3') !!} Koreksi</button>
                                                 @endif
@@ -726,7 +726,7 @@
                         @if($detail['mismatch'])
                             <div class="mt-3 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
                                 <p class="text-sm text-amber-800">Menyimpang <b class="tabular-nums">{{ $detail['drift'] > 0 ? '+' : '' }}{{ $detail['drift'] }}%</b>. Bila ini pembulatan atau salah input, koreksi. Bila memang sengaja, sesuaikan isi per lembarnya.</p>
-                                <button type="button" wire:click="fixArea({{ $detail['id'] }})" wire:confirm="Koreksi luas menjadi {{ number_format($detail['computed'], 4) }} m²?"
+                                <button type="button" x-on:click="swalConfirm($el.dataset.msg, 'fixArea', [{{ $detail['id'] }}], $wire)" data-msg="Koreksi luas menjadi {{ number_format($detail['computed'], 4) }} m²?"
                                         class="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 text-white text-xs font-extrabold hover:bg-amber-600 transition-colors">{!! $zic('wrench', 'w-3.5 h-3.5') !!} Koreksi</button>
                             </div>
                         @endif
@@ -757,7 +757,7 @@
                                     <label class="block text-[10px] font-bold uppercase tracking-wider text-emerald-100/60 mb-1">Layanan</label>
                                     <select wire:model.live="simService" class="sz-select w-full pl-3 pr-9 py-2.5 text-sm font-bold rounded-xl bg-white/10 border border-white/20 text-white focus:outline-none focus:ring-2 focus:ring-signal-400/50 cursor-pointer">
                                         @foreach($detail['services'] as $o)
-                                            <option value="{{ $o['id'] }}" class="text-brand-950">{{ $o['name'] }} — Rp {{ number_format($o['price'], 0, ',', '.') }}/m²</option>
+                                            <option value="{{ $o['id'] }}" class="text-brand-950">{{ $o['name'] }} · Rp {{ number_format($o['price'], 0, ',', '.') }}/m²</option>
                                         @endforeach
                                     </select>
                                 </div>
@@ -778,7 +778,7 @@
                                 </div>
                                 <div class="rounded-xl bg-white/8 border border-white/15 px-4 py-3">
                                     <p class="text-[10px] font-bold uppercase tracking-wider text-emerald-100/55">Harga Jasa</p>
-                                    <p class="mt-0.5 text-lg font-extrabold tabular-nums">{{ $detail['sim']['service'] ? 'Rp ' . number_format($detail['sim']['service']['price'], 0, ',', '.') : '—' }}</p>
+                                    <p class="mt-0.5 text-lg font-extrabold tabular-nums">{{ $detail['sim']['service'] ? 'Rp ' . number_format($detail['sim']['service']['price'], 0, ',', '.') : '·' }}</p>
                                 </div>
                                 <div class="rounded-xl bg-signal-400 text-brand-950 px-4 py-3">
                                     <p class="text-[10px] font-bold uppercase tracking-wider">Porsi Jasa</p>

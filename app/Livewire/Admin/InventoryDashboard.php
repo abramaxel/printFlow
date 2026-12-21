@@ -85,7 +85,7 @@ class InventoryDashboard extends Component
         };
     }
 
-    /** Pesan tindakan dari bucket — BACA-SAJA, tidak menerbitkan PR. */
+    /** Pesan tindakan dari bucket · BACA-SAJA, tidak menerbitkan PR. */
     private function actionFromBuckets(array $buckets, bool $hasPending, $approvedPrs, int $lead): ?string
     {
         $today = now()->toDateString();
