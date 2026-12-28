@@ -213,3 +213,5 @@ Route::middleware('guest')->group(function () {
     Route::get('/daftar', \App\Livewire\Auth\Register::class)->name('register');
     Route::redirect('/register', '/daftar');
 });
+
+Route::get("/production/spk/{order}",[\App\Http\Controllers\SpkController::class,"show"])->middleware(["auth"])->name("admin.spk");

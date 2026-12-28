@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Order extends Model
 {
+    public function assignedTo(){ return $this->belongsTo(\App\Models\User::class,"assigned_to"); }
+
     use HasFactory, SoftDeletes;
     const DAILY_CAPACITY_PER_SERVICE = 5; // Asumsi 1 layanan bisa handle 5 order/haris
 

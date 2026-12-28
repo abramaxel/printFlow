@@ -310,13 +310,104 @@ class Dashboard extends Component
 
     private function csData(): array
     {
-        $startOfMonth = Carbon::now()->startOfMonth();
+        $me = auth()->user();
+        $DB = \Illuminate\Support\Facades\DB::class;
+        $cols = \Illuminate\Support\Facades\Schema::getColumnListing('orders');
+        $hasCreatedBy = in_array('created_by', $cols, true);
+        $hasInvoiceRel = method_exists(\App\Models\Order::class, 'invoice');
+        $statusVals = $DB::table('orders')->select('status')->distinct()->pluck('status')->all();
+        $invTable = \Illuminate\Support\Facades\Schema::hasTable('invoices');
+        $invCols = $invTable ? \Illuminate\Support\Facades\Schema::getColumnListing('invoices') : [];
+        $hasTotal = in_array('total_amount', $invCols, true);
+        $hasPaid  = in_array('total_paid', $invCols, true);
+        $hasDue   = in_array('due_date', $invCols, true);
+
+        /* --- koleksi tampilan (max 10) --- */
+        $waitingQuery = \App\Models\Order::query();
+        if (in_array('waiting_invoice', $statusVals, true)) {
+            $waitingQuery->where('status', 'waiting_invoice');
+        } elseif ($hasInvoiceRel) {
+            $waitingQuery->where('status', 'unpaid')->whereDoesntHave('invoice');
+        } else {
+            $waitingQuery->whereRaw('1 = 0');
+        }
+        $waitingInvoice = (clone $waitingQuery)->latest('created_at')->take(10)->get();
+        $unpaidOrders   = \App\Models\Order::where('status', 'unpaid')->latest('created_at')->take(10)->get();
+        $readyOrders    = \App\Models\Order::where('status', 'shipping')->latest('created_at')->take(10)->get();
+        $production = [
+            'paid'       => (int) \Illuminate\Support\Facades\DB::table('orders')->where('status', 'paid')->count(),
+            'processing' => (int) \Illuminate\Support\Facades\DB::table('orders')->where('status', 'processing')->count(),
+            'qc'         => (int) \Illuminate\Support\Facades\DB::table('orders')->where('status', 'qc')->count(),
+        ];
+
+        /* --- hitungan dasar --- */
+        $cntWaiting = (clone $waitingQuery)->count();
+        $cntUnpaid  = $DB::table('orders')->where('status', 'unpaid')->count();
+        $cntReady   = $DB::table('orders')->where('status', 'shipping')->count();
+
+        /* --- piutang & jatuh tempo (dari invoices bila ada) --- */
+        $receivable = 0; $overdueCount = 0; $overdueValue = 0; $waitingValue = 0;
+        if ($invTable && $hasTotal) {
+            $base = $DB::table('invoices');
+            $receivable = (float) ($hasPaid
+                ? $base->selectRaw('COALESCE(SUM(total_amount - total_paid), 0) AS s')->value('s')
+                : $base->where('status', '!=', 'paid')->sum('total_amount'));
+            if ($hasDue) {
+                $od = $DB::table('invoices')->where('due_date', '<', now())->where('status', '!=', 'paid');
+                $overdueCount = (clone $od)->count();
+                $overdueValue = (float) ($hasPaid
+                    ? (clone $od)->selectRaw('COALESCE(SUM(total_amount - total_paid), 0) AS s')->value('s')
+                    : (clone $od)->sum('total_amount'));
+            }
+            if ($hasInvoiceRel) {
+                $wv = $DB::table('orders')->where('status', 'unpaid')->whereDoesntHave('invoice');
+                $waitingValue = (float) ($hasPaid ? 0 : 0);
+            }
+        }
+
+        /* --- hari ini --- */
+        $todayOrders   = $DB::table('orders')->whereDate('created_at', today())->count();
+        $todayInvoices = $invTable ? $DB::table('invoices')->whereDate('created_at', today())->count() : 0;
+
+        $stats = [
+            'waiting'        => $cntWaiting,
+            'unpaid'         => $cntUnpaid,
+            'ready'          => $cntReady,
+            'receivable'     => $receivable,
+            'overdue_count'  => $overdueCount,
+            'overdue_value'  => $overdueValue,
+            'waiting_value'  => $waitingValue,
+            'shown_waiting'  => min(10, $cntWaiting),
+            'shown_unpaid'   => min(10, $cntUnpaid),
+            'shown_ready'    => min(10, $cntReady),
+            'today_orders'   => $todayOrders,
+            'today_invoices' => $todayInvoices,
+            'production'     => $DB::table('orders')->whereIn('status', ['processing', 'qc'])->count(),
+            'inProduction'   => $DB::table('orders')->whereIn('status', ['paid', 'processing', 'qc'])->count(),
+            'myCreatedOrders'=> $hasCreatedBy
+                ? $DB::table('orders')->where('created_by', $me->id)->count()
+                : $DB::table('orders')->whereBetween('created_at', [now()->startOfMonth(), now()])->count(),
+        ];
+
+        $csToday = $todayOrders;
+        $agingBars = [
+            '0-7'  => $DB::table('orders')->where('status', 'unpaid')->whereBetween('created_at', [now()->subDays(7), now()])->count(),
+            '8-30' => $DB::table('orders')->where('status', 'unpaid')->whereBetween('created_at', [now()->subDays(30), now()->subDays(8)])->count(),
+            '31+'  => $DB::table('orders')->where('status', 'unpaid')->where('created_at', '<', now()->subDays(30))->count(),
+        ];
 
         return [
-            'waitingInvoice'  => Order::where('status', 'waiting_invoice')->latest()->take(5)->get(),
-            'unpaidOrders'    => Order::where('status', 'unpaid')->latest()->take(5)->get(),
-            'inProduction'    => Order::whereIn('status', ['paid', 'processing', 'qc'])->count(),
-            'myCreatedOrders' => Order::whereBetween('created_at', [$startOfMonth, Carbon::now()])->count(),
+            'waitingInvoice' => $waitingInvoice,
+            'unpaidOrders'   => $unpaidOrders,
+            'readyOrders'    => $readyOrders,
+            'production'     => $production,
+            'stats'          => $stats,
+            'csToday'        => $csToday,
+            'agingBars'      => $agingBars,
+            'refresh'        => false,
+            'csHasFilter'    => false,
+            'inProduction'   => $stats['inProduction'] ?? 0,
+            'myCreatedOrders'=> $stats['myCreatedOrders'] ?? 0,
         ];
     }
 
