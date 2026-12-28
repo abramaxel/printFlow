@@ -13,6 +13,7 @@ use App\Models\OrderHistory;
 use App\Models\SystemParameter;
 use App\Mail\InvoiceEmail;
 
+/** @deprecated Jalur tunggal UC-10 adalah OrderShow::recalcInvoice(). Komponen ini diselaraskan, bukan dipasang ganda. */
 class OrderFinance extends Component
 {
     use WithFileUploads;
@@ -235,7 +236,7 @@ class OrderFinance extends Component
                         'invoice_id'     => $invoice->id,
                         'user_id'        => $this->order->user_id,
                         'amount'         => (float) $this->cash_amount,
-                        'payment_method' => 'Tunai (Cash)',
+                        'payment_method' => 'cash',
                         'proof_file'     => [$receiptPath],
                         'status'         => 'verified',
                         'verified_at'    => now(),
@@ -244,11 +245,14 @@ class OrderFinance extends Component
                     $lunas = (float) $this->cash_amount >= $total_amount;
                     $invoice->update([
                         'total_paid' => (float) $this->cash_amount,
-                        'status'     => $lunas ? 'paid' : 'unpaid',
+                        'status'     => $lunas ? 'paid' : 'partial',
                         'paid_at'    => $lunas ? now() : null,
                     ]);
 
-                    $this->order->update(['status' => 'paid']);
+                    if (!$this->productionStarted($this->order)
+                        && in_array((string) $this->order->status, ['waiting_invoice', 'unpaid'], true)) {
+                        $this->order->update(['status' => 'paid']);
+                    }
                     $this->logHistory($this->order, $from, 'paid', 'Pembayaran tunai tercatat.');
 
                     // UC-10 -> UC-11. Service menulis mutasi & batch sendiri.
@@ -329,15 +333,18 @@ class OrderFinance extends Component
 
                 $from = $order->status;
 
-                if ($remaining <= 0) {
-                    $invoice->update(['status' => 'paid', 'paid_at' => now()]);
+                // P0-STATUS-GUARD: produksi berjalan tidak boleh dimundurkan ke 'paid'.
+                $lunas = $remaining <= 0;
+                $invoice->update([
+                    'status'  => $lunas ? 'paid' : ($totalPaid > 0 ? 'partial' : 'unpaid'),
+                    'paid_at' => $lunas ? now() : null,
+                ]);
+                if (!$this->productionStarted($order)
+                    && in_array((string) $order->status, ['waiting_invoice', 'unpaid'], true)) {
                     $order->update(['status' => 'paid']);
-                } else {
-                    $invoice->update(['status' => 'unpaid']);
-                    $order->update(['status' => 'paid']);   // DP cukup untuk memulai produksi
                 }
 
-                if ($from !== 'paid') $this->logHistory($order, $from, 'paid', 'Pembayaran diverifikasi.');
+                if ((string) $order->status !== (string) $from) $this->logHistory($order, $from, (string) $order->status, 'Pembayaran diverifikasi.');
 
                 // Reservasi SEKALI di pembayaran terverifikasi pertama; service idempoten.
                 if ($priorVerified === 0) {
@@ -418,7 +425,7 @@ class OrderFinance extends Component
                 $totalPaid = (float) $invoice->payments()->where('status', 'verified')->sum('amount');
                 $invoice->update([
                     'total_paid' => $totalPaid,
-                    'status'     => $totalPaid >= (float) $invoice->total_amount ? 'paid' : 'unpaid',
+                    'status'     => $totalPaid >= (float) $invoice->total_amount ? 'paid' : ($totalPaid > 0 ? 'partial' : 'unpaid'),
                 ]);
 
                 if ($totalPaid <= 0) {
@@ -460,6 +467,11 @@ class OrderFinance extends Component
 
         if ($this->order->status === 'completed') {
             $this->addError('cancel_reason', 'Pesanan sudah selesai dan tidak bisa dibatalkan.');
+            return;
+        }
+
+        if ($this->productionStarted($this->order)) {
+            $this->addError('cancel_reason', 'Produksi sudah berjalan (' . $this->order->status . '). Pembatalan wajib lewat keputusan produksi, bukan pembatalan invoice.');
             return;
         }
 

@@ -215,3 +215,6 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::get("/production/spk/{order}",[\App\Http\Controllers\SpkController::class,"show"])->middleware(["auth"])->name("admin.spk");
+
+
+Route::get("/invoices/{invoice}/pdf",[\App\Http\Controllers\OrderInvoiceController::class,"show"])->middleware(["auth"])->name("admin.invoice.pdf");

@@ -252,6 +252,12 @@
                                            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-600 text-white text-sm font-bold hover:bg-brand-700 transition-colors">
                                             Detail {!! $iic('arrow', 'w-3.5 h-3.5') !!}
                                         </a>
+                                        @if($inv)
+                                            <a href="{{ route('admin.invoice.pdf', $inv->id) }}" target="_blank" rel="noopener"
+                                               class="ml-1.5 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white border border-ice-300 text-brand-800 text-sm font-bold hover:bg-ice-100 transition-colors">
+                                                {!! $iic('printer', 'w-3.5 h-3.5') !!} Invoice
+                                            </a>
+                                        @endif
                                     </td>
                                 </tr>
                             @endforeach
@@ -321,6 +327,12 @@
                                    class="shrink-0 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-600 text-white text-sm font-bold hover:bg-brand-700 transition-colors">
                                     Detail {!! $iic('arrow', 'w-3.5 h-3.5') !!}
                                 </a>
+                                @if($inv)
+                                    <a href="{{ route('admin.invoice.pdf', $inv->id) }}" target="_blank" rel="noopener"
+                                       class="shrink-0 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-ice-300 text-brand-800 text-sm font-bold hover:bg-ice-100 transition-colors">
+                                        {!! $iic('printer', 'w-3.5 h-3.5') !!} Invoice
+                                    </a>
+                                @endif
                             </div>
                         </div>
                     @endforeach

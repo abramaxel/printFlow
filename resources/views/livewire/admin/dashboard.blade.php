@@ -45,6 +45,11 @@
         </div>
     </div>
 
+    {{-- F3: timeline pendapatan mingguan — hanya role keuangan (produksi tetap tanpa metrik uang) --}}
+    @if(in_array((string) (auth()->user()->role ?? ''), ['owner','super_admin','admin','finance'], true))
+        <livewire:revenue-timeline />
+    @endif
+
     {{-- KPI produksi --}}
     <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
         <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4">

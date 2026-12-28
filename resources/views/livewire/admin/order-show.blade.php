@@ -172,6 +172,12 @@
                             {!! $oic('print', 'w-4 h-4') !!} Cetak Invoice PDF
                         </a>
                     @endif
+                    @if(!empty($o->spk_number))
+                        <a href="{{ route('admin.spk', $o->id) }}" target="_blank" rel="noopener"
+                           class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-signal-400 text-brand-950 text-sm font-extrabold hover:bg-signal-500 transition-colors">
+                            {!! $oic('bolt', 'w-4 h-4') !!} Cetak SPK (Barcode)
+                        </a>
+                    @endif
                     @if($canManage && $o->status === 'shipping')
                         <button type="button" x-on:click="swalConfirm($el.dataset.msg, 'markCompleted', [], $wire)" data-msg="Tandai pesanan ini selesai dan sudah diserahkan ke pelanggan?"
                                 class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-brand-200 text-brand-950 text-sm font-extrabold hover:bg-brand-100 transition-colors">

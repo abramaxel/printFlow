@@ -603,6 +603,12 @@
                     <a href="{{ route('admin.orders.show', $q['id']) }}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-ice-300 text-brand-800 text-sm font-bold hover:bg-ice-100 transition-colors">
                         {!! $pic('eye', 'w-4 h-4') !!} Detail Pesanan
                     </a>
+                    @if(in_array($q['stage'], ['processing','qc','shipping'], true))
+                        <a href="{{ route('admin.spk', $q['id']) }}" target="_blank" rel="noopener"
+                           class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-signal-400 text-brand-950 text-sm font-extrabold hover:bg-signal-500 transition-colors">
+                            {!! $pic('printer', 'w-4 h-4') !!} Cetak SPK
+                        </a>
+                    @endif
 
                     <button type="button" wire:click="openIncident({{ $q['id'] }})"
                             class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-800 text-sm font-extrabold hover:bg-amber-100 transition-colors">

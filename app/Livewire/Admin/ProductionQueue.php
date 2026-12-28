@@ -147,9 +147,21 @@ class ProductionQueue extends Component
         $this->closeIncident();
         session()->flash('queue_success', 'Kendala dilaporkan. Pesanan ' . $order->invoice_number . ' ditandai prioritas tinggi.');
     }
-
-        public function confirmPrint(int $orderId): void
-    {
+public function confirmPrint(int $orderId): void
+{
+$__oid = (int) (func_get_args()[0] ?? 0);
+        if ($__oid && auth()->check()) {
+            $__o = \App\Models\Order::find($__oid);
+            if ($__o && !$__o->spk_number) {
+                $__o->forceFill([
+                    'spk_number'  => 'SPK-'.now()->format('Ymd').'-'.str_pad((string)$__o->id,4,'0',STR_PAD_LEFT),
+                    'assigned_to' => auth()->id(),
+                    'assigned_at' => now(),
+                ])->save();
+            } elseif ($__o && !$__o->assigned_to) {
+                $__o->forceFill(['assigned_to'=>auth()->id(),'assigned_at'=>now()])->save();
+            }
+        }
         $order = Order::where('status', 'paid')->find($orderId);
         if (!$order) {
             session()->flash('queue_error', 'Pesanan tidak berada pada tahap antre konfirmasi.');
