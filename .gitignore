@@ -40,3 +40,8 @@ _arsip/
 *.bak-*
 *.old
 *~
+# skrip patch sekali-pakai
+patch_*.php
+tahap*.php
+*_csdash.php
+
