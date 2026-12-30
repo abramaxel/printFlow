@@ -678,6 +678,33 @@
         </section>
     @endif
 
+    {{-- RANTAI PELAKU --}}
+    @php $actorChain = \App\Support\ActorChain::for($o); @endphp
+    <section class="rounded-3xl bg-white border border-ice-200 shadow-sm overflow-hidden os-rise">
+        <div class="px-6 py-3.5 bg-ice-50 border-b border-ice-200 flex items-center gap-3">
+            <span class="w-9 h-9 rounded-xl bg-brand-600 text-signal-300 flex items-center justify-center">{!! $oic('shield', 'w-5 h-5') !!}</span>
+            <div>
+                <p class="text-[10px] font-bold uppercase tracking-[0.22em] text-gray-400">Siapa berbuat apa</p>
+                <h2 class="text-base font-extrabold text-brand-950 leading-tight">Rantai Pelaku Pesanan</h2>
+            </div>
+        </div>
+        <div class="p-6">
+            <div class="relative pl-6">
+                <span class="absolute left-[7px] top-2 bottom-2 w-0.5 rounded-full bg-gradient-to-b from-signal-400 via-brand-400 to-ice-300"></span>
+                @foreach($actorChain as $k)
+                    <div class="relative pb-4 last:pb-0">
+                        <span class="absolute -left-6 top-1.5 w-3.5 h-3.5 rounded-full bg-white border-2 {{ $loop->first ? 'border-signal-400' : 'border-brand-400' }}"></span>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-sm font-extrabold text-brand-950">{{ $k['label'] }}</span>
+                            <span class="px-2 py-0.5 rounded bg-ice-100 text-brand-700 text-[10px] font-bold">{{ $k['who'] }}</span>
+                            <span class="text-[11px] text-gray-400 tabular-nums">{{ $k['at'] }}</span>
+                        </div>
+                        @if($k['note'])<p class="mt-0.5 text-[12px] text-gray-600 leading-snug">{{ $k['note'] }}</p>@endif
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    </section>
     {{-- RIWAYAT --}}
     @if(count($history))
         <section class="rounded-3xl bg-white border border-ice-200 shadow-sm overflow-hidden os-rise">

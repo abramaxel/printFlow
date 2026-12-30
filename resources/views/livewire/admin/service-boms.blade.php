@@ -472,7 +472,18 @@
 
                                 {{-- AKSI --}}
                                 <div class="mt-6 flex flex-wrap items-center gap-2.5">
-                                    <button type="button" wire:click="save"
+                                    @if($bomLocked)
+                    <button type="button" wire:click="startRevision"
+                            class="inline-flex items-center justify-center gap-2 px-6 py-4 rounded-2xl bg-signal-400 text-brand-950 text-base font-extrabold hover:bg-signal-500 shadow-md shadow-signal-400/25 transition-all">
+                        Revisi &rarr; versi {{ $bomVersion + 1 }}
+                    </button>
+                    @endif
+                    @if($revisionMode)
+                    <span class="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-amber-100 border border-amber-300 text-amber-800 text-sm font-extrabold">
+                        Mode revisi &middot; akan disimpan sebagai v{{ $bomVersion }}
+                    </span>
+                    @endif
+                    <button type="button" wire:click="save"
                                             class="flex-1 min-w-[14rem] inline-flex items-center justify-center gap-2 px-6 py-4 rounded-2xl bg-brand-600 text-signal-300 text-base font-extrabold hover:bg-brand-700 shadow-md shadow-brand-900/25 hover:-translate-y-0.5 transition-all disabled:opacity-60"
                                             wire:loading.attr="disabled" wire:target="save">
                                         <span wire:loading.remove wire:target="save" class="inline-flex items-center gap-2">{!! $bic('save', 'w-5 h-5') !!} Simpan Resep</span>
@@ -487,9 +498,14 @@
                                         {!! $bic('undo', 'w-4 h-4') !!} Muat Ulang
                                     </button>
                                     @if($bomExists)
-                                        <button type="button" x-on:click="swalConfirm($el.dataset.msg, 'deleteBom', [], $wire)" data-msg="Hapus seluruh resep layanan ini? MRP tidak akan menghitung kebutuhan bahan untuk layanan ini."
+                                        @if($bomLocked)
+                    <input type="text" wire:model="deactivateReason" maxlength="255"
+                           placeholder="Alasan nonaktif (wajib)"
+                           class="px-4 py-3 rounded-xl border border-ice-300 bg-white text-sm w-full sm:w-56 focus:outline-none focus:ring-2 focus:ring-brand-500/25">
+                    @endif
+                    <button type="button" x-on:click="swalConfirm($el.dataset.msg, 'deleteBom', [], $wire)" data-msg="Hapus seluruh resep layanan ini? MRP tidak akan menghitung kebutuhan bahan untuk layanan ini."
                                                 class="inline-flex items-center gap-2 px-5 py-4 rounded-2xl bg-red-50 border border-red-300 text-red-600 text-base font-bold hover:bg-red-100 transition-colors">
-                                            {!! $bic('trash', 'w-4 h-4') !!} Hapus Resep
+                                            {!! $bic('trash', 'w-4 h-4') !!} Nonaktifkan Resep
                                         </button>
                                     @endif
                                 </div>

@@ -20,6 +20,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        \App\Models\Order::observe(\App\Observers\OrderObserver::class);
+        \App\Models\Invoice::observe(\App\Observers\InvoiceObserver::class);
+
         // View Composer untuk badge notifikasi delay (khusus Super Admin)
         View::composer('components.layouts.admin', function ($view) {
             $count = 0;

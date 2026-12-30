@@ -50,6 +50,7 @@ class ProductionQueue extends Component
             abort(403, 'Halaman ini hanya untuk tim produksi dan owner.');
         }
         $this->stage = (string) request('stage', $this->stage);
+        $this->search = (string) request('q', $this->search);
     }
 
     public function reasons(): array

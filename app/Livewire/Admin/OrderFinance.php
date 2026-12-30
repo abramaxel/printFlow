@@ -299,11 +299,13 @@ class OrderFinance extends Component
                 $priorVerified = $invoice->payments()
                     ->where('status', 'verified')->where('id', '!=', $payment->id)->count();
 
-                $payment->update([
+                $vfill = [
                     'status'      => 'verified',
                     'admin_notes' => $this->admin_notes,
                     'verified_at' => now(),
-                ]);
+                ];
+                if (\Illuminate\Support\Facades\Schema::hasColumn('payments','verified_by')) $vfill['verified_by'] = auth()->id();
+                $payment->update($vfill);
 
                 $totalPaid = (float) $invoice->payments()->where('status', 'verified')->sum('amount');
                 $remaining = (float) $invoice->total_amount - $totalPaid;
