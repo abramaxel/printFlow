@@ -3672,7 +3672,8 @@
                 "issues": "https://github.com/picqer/php-barcode-generator/issues",
                 "source": "https://github.com/picqer/php-barcode-generator/tree/v3.4.1"
             },
-            "time": "2026-12-17T11:13:40+00:00"
+            "time": "2026-12-17T11:13:40+00:00",
+            "published-time": "2026-12-17T11:14:10+00:00"
         },
         {
             "name": "psr/clock",
@@ -9442,5 +9443,5 @@
         "php": "^8.3"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }
