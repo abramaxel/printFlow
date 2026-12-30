@@ -81,7 +81,7 @@ class OrderCreate extends Component
 
         $this->shop_name    = (string) config('app.brand.name', config('app.name', 'FC Murni Jaya'));
         $this->shop_address = (string) config('app.brand.address', '');
-        $this->shop_hours   = (string) config('app.brand.hours', 'Senin-Sabtu, 08.00-17.00');
+        $this->shop_hours   = (string) config('app.brand.hours', 'Buka 24 jam, setiap hari');
 
         $this->loadCatalog();
 

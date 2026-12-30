@@ -45,7 +45,7 @@ class OrderInvoiceController extends Controller
             'name' => 'Murni Jaya',
             'address' => 'Jl. Waru No. 22C, Rawamangun, Pulogadung, Jakarta Timur',
             'phone' => 'WA: 6281234567890',
-            'hours' => 'Senin-Sabtu, 08.00-17.00',
+            'hours' => 'Buka 24 jam, setiap hari',
             'footer' => 'Terima kasih telah mempercayakan cetak Anda kepada Murni Jaya.',
         ];
         if (Schema::hasTable('shop_settings')) {

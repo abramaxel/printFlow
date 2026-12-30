@@ -62,7 +62,7 @@
             . '<p class="text-[11px] text-white/55 mt-0.5 leading-snug">'.e($f[2]).'</p></div>';
     }
 
-    $tags = ['Banner & Backdrop', 'Kartu Nama', 'X-Banner', 'Roll Banner', 'Spanduk', 'Stiker & Label', 'Jersey Sublim', 'Totebag', 'Sablon Kaos', 'Undangan', 'Poster & Brosur', 'Buka 24 Jam'];
+    $tags = ['Banner & Backdrop', 'Kartu Nama', 'X-Banner', 'Roll Banner', 'Spanduk', 'Stiker & Label', 'Jersey Sublim', 'Totebag', 'Sablon Kaos', 'Undangan', 'Poster & Brosur', ];
     $marquee = '';
     foreach (array_merge($tags, $tags) as $t) {
         $marquee .= '<span class="shrink-0 px-3 py-1.5 rounded-full border border-white/12 bg-white/[.05] text-[10.5px] font-bold text-white/60 whitespace-nowrap">'.e($t).'</span>';
@@ -136,7 +136,7 @@
             <span class="shrink-0 w-11 h-11 rounded-2xl flex items-center justify-center shadow-lg" style="background:var(--lime);color:var(--press-900)">{!! $iPrinter !!}</span>
             <div class="min-w-0">
                 <p class="text-base font-extrabold tracking-tight leading-none truncate uppercase">{{ $brand }}</p>
-                <p class="text-[10px] font-bold uppercase tracking-[.24em] mt-1" style="color:var(--lime)">Buka 24 Jam</p>
+                
             </div>
         </div>
 
@@ -313,7 +313,7 @@
                 <p class="text-[12px] leading-snug" style="color:var(--ink-soft)">Setiap aktivitas tercatat pada jejak audit. Kami tidak pernah meminta kata sandi atau kode OTP Anda.{!! $supportLink !!}</p>
             </div>
 
-            <p class="mt-6 text-center text-[11px]" style="color:var(--ink-mute)">{{ date('Y') }} {{ $brand }} - Buka 24 Jam</p>
+            
         </div>
     </section>
 </div>

@@ -8,7 +8,7 @@ use Livewire\Attributes\Title;
 use App\Models\User;
 
 #[Layout('components.layouts.customer')]
-#[Title('Profil Saya')]
+#[Title('Profil')]
 class CustomerProfile extends Component
 {
     public function mount()

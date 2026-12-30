@@ -3,7 +3,7 @@
     $waRaw = preg_replace('/[^0-9]/', '', (string) (config('app.brand.whatsapp') ?: config('app.brand.phone') ?: ''));
     if ($waRaw !== '' && str_starts_with($waRaw, '0')) $waRaw = '62' . substr($waRaw, 1);
     $address   = (string) config('app.brand.address', '');
-    $hours     = (string) config('app.brand.hours', 'Senin-Sabtu, 08.00-17.00');
+    $hours     = (string) config('app.brand.hours', 'Buka 24 jam, setiap hari');
     $brandMail = config('app.brand.email');
     $openHour  = (int) config('app.brand.open_hour', 8);
     $closeHour = (int) config('app.brand.close_hour', 17);
@@ -29,12 +29,12 @@
     $fic = fn($k, $c = 'w-4 h-4') => '<svg class="' . $c . '" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="' . ($F[$k] ?? $F['doc']) . '"/></svg>';
 
     $footerNav = [
-        ['r' => 'customer.dashboard', 'i' => 'home',    'l' => 'Dashboard'],
+        ['r' => 'customer.dashboard', 'i' => 'home',    'l' => 'Beranda'],
         ['r' => 'customer.history',   'i' => 'archive', 'l' => 'Riwayat Pesanan'],
-        ['r' => 'customer.profile',   'i' => 'user',    'l' => 'Profil Saya'],
+        ['r' => 'customer.profile',   'i' => 'user',    'l' => 'Profil'],
         ['r' => 'customer.settings',  'i' => 'cog',     'l' => 'Pengaturan Akun'],
     ];
-    $capabilities = ['Banner & Backdrop', 'Kartu Nama', 'X-Banner', 'Roll Banner', 'Spanduk', 'Stiker & Label', 'Jersey Sublim', 'Totebag', 'Sablon Kaos', 'Undangan', 'Poster & Brosur', 'Buka 24 Jam'];
+    $capabilities = ['Banner & Backdrop', 'Kartu Nama', 'X-Banner', 'Roll Banner', 'Spanduk', 'Stiker & Label', 'Jersey Sublim', 'Totebag', 'Sablon Kaos', 'Undangan', 'Poster & Brosur', ];
 @endphp
 
 <footer id="portal-footer" class="relative mt-14 text-white"
@@ -118,21 +118,11 @@
                     </div>
 
                     <p class="mt-5 text-base leading-relaxed text-emerald-100/70 max-w-sm">
-                        Sistem informasi percetakan terintegrasi · pesan, bayar, dan lacak produksi cetakan Anda dari satu tempat, kapan saja.
+                        Urus semua kebutuhan cetak Anda dari satu tempat. Pesan dan bayar tanpa antre, lalu pantau progres produksinya secara langsung sampai pesanan siap diambil atau diantar. Kami siap membantu kapan pun Anda butuh, siang maupun malam.
                     </p>
 
                     {{-- Jam live + status buka/tutup --}}
-                    <div class="mt-6 inline-flex flex-col gap-2 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm px-4 py-3.5">
-                        <div class="flex items-center gap-2.5">
-                            <span class="w-2.5 h-2.5 rounded-full shrink-0" :class="buka ? 'bg-signal-400 ft-live' : 'bg-red-400'"></span>
-                            <span class="text-sm font-extrabold" :class="buka ? 'text-signal-300' : 'text-red-300'" x-text="buka ? 'Sedang Melayani' : 'Di Luar Jam Layanan'"></span>
-                        </div>
-                        <div class="flex items-center gap-2 text-emerald-100/70">
-                            {!! $fic('clock', 'w-4 h-4') !!}
-                            <span class="text-sm font-bold tabular-nums" x-text="jam + ' WIB'"></span>
-                        </div>
-                        <p class="text-xs text-emerald-100/50" x-text="catatan"></p>
-                    </div>
+                    
                 </div>
 
                 {{-- Navigasi --}}

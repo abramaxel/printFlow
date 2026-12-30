@@ -249,7 +249,7 @@
                                     <label for="s-hours" class="block text-sm font-extrabold text-brand-950 mb-1.5">Jam Operasional</label>
                                     <div class="relative">
                                         <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-brand-400">{!! $sic('clock', 'w-4 h-4') !!}</span>
-                                        <input id="s-hours" wire:model="shop_hours" @input="f.hours = $event.target.value" type="text" maxlength="120" placeholder="Senin-Sabtu, 08.00-17.00"
+                                        <input id="s-hours" wire:model="shop_hours" @input="f.hours = $event.target.value" type="text" maxlength="120" placeholder="<span class="inline-flex items-center gap-2"><span class="relative flex h-2.5 w-2.5"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-signal-400 opacity-60"></span><span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-signal-400"></span></span>Buka 24 jam, setiap hari</span>"
                                                class="sp-field w-full pl-10 pr-4 py-3 text-base border border-ice-300 rounded-xl bg-ice-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500">
                                     </div>
                                 </div>

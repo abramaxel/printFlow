@@ -71,7 +71,7 @@
             <div class="muted small">
                 @if(config('app.brand.address')){{ config('app.brand.address') }}<br>@endif
                 @if(config('app.brand.whatsapp'))WA: {{ config('app.brand.whatsapp') }}<br>@endif
-                {{ config('app.brand.hours', 'Senin-Sabtu, 08.00-17.00') }}
+                {{ config('app.brand.hours', 'Buka 24 jam, setiap hari') }}
             </div>
         </td>
         <td style="width:45%; vertical-align:top;">

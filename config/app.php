@@ -128,7 +128,7 @@ return [
     'logo' => '',
     'whatsapp' => '6281234567890',
     'address' => 'Jl. Waru No. 22C, Rawamangun, Pulogadung, Jakarta Timur',
-    'hours' => 'Senin-Sabtu, 08.00-17.00',
+    'hours' => 'Buka 24 jam, setiap hari',
     'phone' => '0812-3456-7890',
     'email' => 'info@murnijaya.test',
 ],
