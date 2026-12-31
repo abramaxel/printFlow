@@ -10,7 +10,6 @@
         'x'       => 'M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z',
         'copy'    => 'M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z',
         'search'  => 'M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z',
-        'eye'     => 'M15 12a3 3 0 11-6 0 3 3 0 016 0z M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z',
         'down'    => 'M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4',
         'chat'    => 'M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z',
         'link'    => 'M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1',
@@ -97,7 +96,7 @@
                     $isPaid = $inv && (($inv->status === 'paid') || ($total > 0 && $paidAmt >= $total));
                     $urgent = in_array($o->status, ['waiting_invoice', 'unpaid']) && !$isPaid;
                     $payUrl = ($inv && $inv->payment_token) ? route('payment.show', $inv->payment_token) : null;
-                    $pdfUrl = $inv ? route('customer.invoices.pdf', $inv->id) : null;
+                    $pdfUrl = $inv ? route('customer.orders.detail', $inv->id) : null;
                     $step = (int) $meta['step'];
                     $pct = max(0, min(100, round($step / 5 * 100)));
                 @endphp
@@ -141,7 +140,7 @@
                                     <a href="https://wa.me/{{ $contact['whatsapp'] }}?text={{ urlencode('Halo Admin, saya ' . auth()->user()->name . '. Mohon terbitkan invoice untuk pesanan ' . $o->invoice_number . '. Terima kasih.') }}" target="_blank"
                                        class="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-extrabold rounded-xl bg-signal-400 text-brand-950 hover:bg-signal-500 transition-colors">{!! $ic('chat', 'w-4 h-4') !!} Minta Invoice</a>
                                 @endif
-                                <button wire:click="openDetail({{ $o->id }})" title="Lihat detail" class="w-10 h-10 flex items-center justify-center rounded-xl bg-ice-100 text-brand-700 hover:bg-ice-200 transition-colors">{!! $ic('eye', 'w-4 h-4') !!}</button>
+                                
                             </div>
                         </div>
                     </div>
@@ -227,7 +226,7 @@
             $dPaid = (float) ($dInv->total_paid ?? 0);
             $dIsPaid = $dInv && (($dInv->status === 'paid') || ($dTotal > 0 && $dPaid >= $dTotal));
             $dPayUrl = ($dInv && $dInv->payment_token) ? route('payment.show', $dInv->payment_token) : null;
-            $dPdfUrl = $dInv ? route('customer.invoices.pdf', $dInv->id) : null;
+            $dPdfUrl = $dInv ? route('customer.orders.detail', $dInv->id) : null;
             $dPdfDl = $dInv ? route('customer.invoices.download', $dInv->id) : null;
         @endphp
         <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-brand-950/60 backdrop-blur-sm" wire:click.self="closeDetail">

@@ -220,3 +220,5 @@ Route::get("/production/spk/{order}",[\App\Http\Controllers\SpkController::class
 Route::get("/invoices/{invoice}/pdf",[\App\Http\Controllers\OrderInvoiceController::class,"show"])->middleware(["auth"])->name("admin.invoice.pdf");
 
 Route::get("/spk/{key}",[\App\Http\Controllers\SpkScanController::class,"show"])->middleware(["auth"])->name("spk.scan");
+
+Route::get("/rincian/{invoice}",[\App\Http\Controllers\CustomerOrderDetailController::class,"show"])->middleware(["auth"])->name("customer.orders.detail");

@@ -128,7 +128,7 @@
                         $isPaid = $inv && (($inv->status === 'paid') || ($total > 0 && $paidAmt >= $total));
                         $isUnpaid = in_array($o->status, ['waiting_invoice', 'unpaid']) && !$isPaid;
                         $payUrl = ($inv && $inv->payment_token) ? route('payment.show', $inv->payment_token) : null;
-                        $pdfUrl = $inv ? route('customer.invoices.pdf', $inv->id) : null;
+                        $pdfUrl = $inv ? route('customer.orders.detail', $inv->id) : null;
                         $pdfDl  = $inv ? route('customer.invoices.download', $inv->id) : null;
                         $step = (int) $meta['step'];
                         $pct = $o->status === 'completed' ? 100 : max(0, min(100, round($step / 5 * 100)));
