@@ -46,4 +46,4 @@ Schedule::call(function () {
         $batch->update(['status' => 'expired']);
         \Log::warning("Batch expired: {$batch->batch_number} ({$batch->material->name})");
     }
-})->dailyAt('07:00')->name('batch-expiry-check');
+})->dailyAt('07:00')->name('batch-expiry-check')->withoutOverlapping();
