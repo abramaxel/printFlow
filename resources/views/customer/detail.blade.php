@@ -55,6 +55,7 @@ body{margin:0;background:#eef4f2;font-family:system-ui,-apple-system,'Segoe UI',
   </div></div>
   @endif
 </div>
+  <x-cara-bayar :sisa="$sisa" :method="$invoice->payment_method ?? 'transfer'" :scheme="$scheme ?? 'full'" :bank="$bank ?? null" :wa="$wa ?? null" :dp="$dp ?? null" />
 <div class="bar">
   <a class="btn view" href="{{ $pdfUrl }}" target="_blank" rel="noopener">
     <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>

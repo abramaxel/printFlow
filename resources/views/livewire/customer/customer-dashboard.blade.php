@@ -207,11 +207,10 @@
                     <svg class="db-chev w-4 h-4 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
                 </summary>
                 <ol class="px-4 pb-4 pt-1 space-y-1.5 text-sm text-gray-600 list-decimal list-inside">
-                    <li>Admin menerbitkan <b>invoice</b>.</li>
-                    <li>Klik <b>Bayar</b> → halaman magic link.</li>
-                    <li>Transfer &amp; <b>upload bukti</b>.</li>
-                    <li>Admin verifikasi → masuk <b>produksi</b>.</li>
-                    <li>Invoice lunas tersedia sebagai <b>PDF</b>.</li>
+                                        <li>Klik <b>Invoice</b> pada pesanan Anda untuk membuka tagihan.</li>
+                                        <li><b>Transfer</b> sesuai total tagihan, atau <b>tunai di kasir</b> (buka 24 jam).</li>
+                                        <li>Unggah bukti transfer lewat <b>Kirim bukti</b>. Bayar tunai langsung dicatat staf.</li>
+                                        <li>Pembayaran dicek admin, pesanan <b>langsung diproses</b>.</li>
                 </ol>
             </details>
         </div>

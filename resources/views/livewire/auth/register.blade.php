@@ -162,22 +162,9 @@
                 <p class="mt-2 text-[14px]" style="color:var(--ink-soft)">Gratis. Verifikasi email {{ $ttlMinutes }} menit, langsung bisa order.</p>
 
                 <form wire:submit="submit" class="mt-6 space-y-4">
-    <div class="mb-6">
-        <label class="block text-[12.5px] font-extrabold mb-2">Jenis Akun</label>
-        <div class="grid grid-cols-2 gap-3">
-            <button type="button" wire:click="setType('business')" 
-                    class="px-4 py-3 rounded-xl border-2 font-bold text-sm transition-all {{ ($accountType ?? '') === 'business' ? 'border-press-500 bg-press-50 text-press-700' : 'border-ice-300 bg-white text-brand-800 hover:border-ice-400' }}">
-                <i class="fas fa-building mr-2"></i>Perusahaan
-            </button>
-            <button type="button" wire:click="setType('personal')"
-                    class="px-4 py-3 rounded-xl border-2 font-bold text-sm transition-all {{ ($accountType ?? '') === 'personal' ? 'border-press-500 bg-press-50 text-press-700' : 'border-ice-300 bg-white text-brand-800 hover:border-ice-400' }}">
-                <i class="fas fa-user mr-2"></i>Perorangan
-            </button>
-        </div>
-    </div>
 
                     <div>
-                        <span class="block text-[12.5px] font-extrabold mb-2">Jenis akun</span>
+                        <span class="block text-[12.5px] font-extrabold mb-2">Jenis Akun</span>
                         <div class="grid grid-cols-2 gap-2.5">
                             <button type="button" wire:click="setType('business')" class="ax-btn flex flex-col items-center gap-1.5 px-3 py-3.5 rounded-2xl border-2 bg-white" style="{{ $bizStyle }}">
                                 <span style="color:var(--press-700)">{!! $iBuild !!}</span>

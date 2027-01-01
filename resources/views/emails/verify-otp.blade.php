@@ -11,7 +11,7 @@
 </td></tr>
 <tr><td style="padding:30px;">
 <p style="margin:0 0 6px;color:#0a3f33;font-size:16px;font-weight:700;">Halo, {{ $name }}</p>
-<p style="margin:0 0 22px;color:#4b6b63;font-size:14px;line-height:1.6;">Satu langkah lagi. Masukkan kode berikut untuk mengaktifkan akun perusahaan Anda.</p>
+<p style="margin:0 0 22px;color:#4b6b63;font-size:14px;line-height:1.6;">Satu langkah lagi. Masukkan kode berikut untuk mengaktifkan akun Anda.</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="background:#f2f7f8;border:2px dashed #1d6247;border-radius:16px;padding:22px;">
 <p style="margin:0 0 8px;color:#6b8b83;font-size:10px;letter-spacing:.2em;text-transform:uppercase;font-weight:700;">Kode Verifikasi</p>
 <p style="margin:0;color:#0a3f33;font-size:38px;font-weight:800;letter-spacing:.32em;font-family:'Courier New',monospace;">{{ $code }}</p>

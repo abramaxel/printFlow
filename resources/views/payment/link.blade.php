@@ -19,8 +19,32 @@ body{margin:0;background:#eef4f2;font-family:system-ui,-apple-system,'Segoe UI',
 .err{background:#fee2e2;border:1px solid #fca5a5;color:#7f1d1d;border-radius:12px;padding:10px;font-size:13px;font-weight:700;margin-bottom:10px}
 .scroll{max-height:200px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#1d6247 #e2edf0}
 .scroll::-webkit-scrollbar{width:8px}.scroll::-webkit-scrollbar-track{background:#e2edf0;border-radius:8px}.scroll::-webkit-scrollbar-thumb{background:#1d6247;border-radius:8px}
-</style></head><body><div class="wrap">
-<div class="hero"><div class="no">{{ $invoice->invoice_number }}</div>
+</style></head><body>@php
+    $mjHome = \Illuminate\Support\Facades\Route::has('login') ? route('login') : url('/');
+    if (auth()->check()) {
+        $mjRole = (string) (auth()->user()->role ?? '');
+        if (in_array($mjRole, ['customer','pelanggan'], true) && \Illuminate\Support\Facades\Route::has('customer.dashboard')) $mjHome = route('customer.dashboard');
+        elseif (\Illuminate\Support\Facades\Route::has('admin.dashboard')) $mjHome = route('admin.dashboard');
+    }
+@endphp
+<script>
+function mjGoHome(btn){
+  var home = btn.getAttribute('data-home') || '/';
+  var old = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = 'Menutup tab…';
+  try { window.open('', '_self'); } catch (e) {}
+  try { window.close(); } catch (e) {}
+  setTimeout(function(){ btn.disabled = false; btn.innerHTML = old; window.location.assign(home); }, 400);
+}
+</script><div class="wrap">
+<div class="hero"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px">
+  <button type="button" onclick="mjGoHome(this)" data-home="{{ $mjHome }}"
+    style="display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);color:#c8ec3f;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:800;cursor:pointer">
+    <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7 7-7M3 12h18"/></svg>
+    Kembali ke Beranda
+  </button>
+  <span style="font-size:10px;letter-spacing:.2em;color:#b9d6cb;font-weight:800">TAGIHAN PESANAN</span>
+</div><div class="no">{{ $invoice->invoice_number }}</div>
 <div class="sub">{{ $order->user->name }} · {{ optional($invoice->created_at)->format('d M Y') }}</div>
 <span class="pill {{ $state==='LUNAS'?'p-lunas':($state==='SEBAGIAN'?'p-seb':'p-bel') }}">{{ $state }}</span></div>
 <div class="body">
@@ -41,8 +65,9 @@ body{margin:0;background:#eef4f2;font-family:system-ui,-apple-system,'Segoe UI',
   @if(count($pays))<div class="card"><div class="t">Riwayat pembayaran</div><div class="scroll">
     @foreach($pays as $p)<div class="row"><div><b>{{ $p['method'] }}</b><div class="lab">{{ $p['date'] }}</div></div><div class="r"><span class="val">Rp {{ number_format($p['amount'],0,',','.') }}</span><div class="lab">{{ $p['status'] }}</div></div></div>@endforeach
   </div></div>@endif
+  <x-cara-bayar :sisa="$sisa" :method="$method ?? 'transfer'" :scheme="$scheme ?? 'full'" :bank="$bank ?? null" :wa="$wa ?? null" :dp="$dp ?? null" />
   @if($sisa>0 && !$isCash)
-  <div class="card"><div class="t">Kirim bukti transfer</div>
+  <div class="card"><div class="t">Langkah 3 · Unggah bukti transfer Anda</div>
     @if(session('pay_ok'))<div class="ok">{{ session('pay_ok') }}</div>@endif
     @if(session('pay_err'))<div class="err">{{ session('pay_err') }}</div>@endif
     <form method="POST" action="{{ route('payment.submit',$invoice->payment_token) }}" enctype="multipart/form-data">
@@ -54,6 +79,13 @@ body{margin:0;background:#eef4f2;font-family:system-ui,-apple-system,'Segoe UI',
     </form>
   </div>
   @elseif($isCash && $sisa>0)
-  <div class="card"><div class="t">Pembayaran tunai</div><p class="lab">Silakan bayar di toko. Staf akan mencatat penerimaan Anda.</p></div>
+  <div class="card"><div class="t">Bayar tunai di toko</div><p class="lab">Silakan bayar di toko. Staf akan mencatat penerimaan Anda.</p></div>
   @endif
+</div><div style="padding:2px 14px 30px">
+  <button type="button" onclick="mjGoHome(this)" data-home="{{ $mjHome }}"
+    style="width:100%;display:flex;align-items:center;justify-content:center;gap:9px;background:#0b3d2e;color:#c8ec3f;border:0;border-radius:16px;padding:15px;font-size:15px;font-weight:800;cursor:pointer;box-shadow:0 6px 18px rgba(11,61,46,.25)">
+    <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5M5 9.5V21h5v-6h4v6h5V9.5"/></svg>
+    Kembali ke Beranda
+  </button>
+  <p style="text-align:center;font-size:11px;color:#64748b;margin:9px 0 0;line-height:1.5">Tab ini akan ditutup. Untuk membuka tagihan lagi,<br>gunakan tombol <b>Invoice</b> di Beranda Anda.</p>
 </div></div></body></html>
