@@ -294,8 +294,15 @@ class OrderFinance extends Component
             return;
         }
 
+        $skipVerify = false;
         try {
-            DB::transaction(function () use ($payment, $invoice, $order) {
+            DB::transaction(function () use (&$payment, &$invoice, &$order, &$skipVerify) {
+                // K21: kunci berurutan invoice -> payment -> order, lalu re-check di dalam lock.
+                // Tanpa ini, dua verifikasi bersamaan menghitung SUM dari snapshot basi (lost update).
+                $invoice = \App\Models\Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+                $payment = \App\Models\Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
+                $order   = \App\Models\Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+                if ((string) $payment->status === 'verified') { $skipVerify = true; return; }
                 $priorVerified = $invoice->payments()
                     ->where('status', 'verified')->where('id', '!=', $payment->id)->count();
 
@@ -352,9 +359,14 @@ class OrderFinance extends Component
                 if ($priorVerified === 0) {
                     app(\App\Services\MrpEngine::class)->reserveOrderStock($order);
                 }
-            });
+            }, 3);
         } catch (\Throwable $e) {
             session()->flash('finance_error', 'Gagal memverifikasi: ' . $e->getMessage());
+            return;
+        }
+
+        if ($skipVerify) {
+            session()->flash('finance_success', 'Pembayaran ini sudah diverifikasi sebelumnya.');
             return;
         }
 
