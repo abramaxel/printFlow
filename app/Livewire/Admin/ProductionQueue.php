@@ -750,6 +750,12 @@ public function submitQc(): void
 
     public function render()
     {
+        // P0: otorisasi wajib di SETIAP request Livewire, bukan hanya mount().
+        $role = (string) (auth()->user()->role ?? '');
+        if (! in_array($role, ['owner', 'super_admin', 'produksi', 'production'], true)) {
+            abort(403, 'Halaman ini hanya untuk tim produksi dan owner.');
+        }
+
         $orders = Order::with(['user', 'items', 'incidents'])
             ->whereIn('status', self::QUEUE)
             ->get();
