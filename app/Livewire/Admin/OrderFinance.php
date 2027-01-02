@@ -388,7 +388,7 @@ class OrderFinance extends Component
 
         if (function_exists('notify') && class_exists(\App\Notifications\PaymentVerifiedNotification::class)) {
             notify('owners', new \App\Notifications\PaymentVerifiedNotification(
-                invoiceNumber: $invoice->invoice_number,
+                invoiceNumber: $order->invoice_number,
                 customerName: $order->user->name ?? 'Customer',
                 amount: (float) $payment->amount,
                 orderId: $order->id
