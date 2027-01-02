@@ -12,7 +12,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // P0 sistemik: registrasi hook SEBELUM Livewire boot,
+        // supaya hydrate/call/render semua ke-attach.
+        app('livewire')->componentHook(\App\Support\ComponentRoleGuard::class);
     }
 
     /**
@@ -20,9 +22,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // P0 sistemik: tegakkan peta peran di SETIAP request Livewire (hydrate/call/render).
-        app('livewire')->componentHook(\App\Support\ComponentRoleGuard::class);
-
         \App\Models\Order::observe(\App\Observers\OrderObserver::class);
         \App\Models\Invoice::observe(\App\Observers\InvoiceObserver::class);
 
