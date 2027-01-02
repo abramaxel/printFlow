@@ -434,7 +434,7 @@ class OrderFinance extends Component
         }
 
         $reverted = false;
-        $skipReject = false;
+        $skipReject = null;
 
         try {
             DB::transaction(function () use (&$payment, &$invoice, &$order, &$reverted, &$skipReject) {
@@ -442,7 +442,9 @@ class OrderFinance extends Component
                 $invoice = \App\Models\Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
                 $payment = \App\Models\Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
                 $order   = \App\Models\Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
-                if ((string) $payment->status === 'rejected') { $skipReject = true; return; }
+                if ((string) $payment->status === 'rejected') { $skipReject = 'rejected'; return; }
+                // K21e: invoice batal tidak boleh dihidupkan oleh penolakan bukti.
+                if ($invoice->status === 'cancelled' || (string) $order->status === 'cancelled') { $skipReject = 'cancelled'; return; }
                 $payment->update([
                     'status'      => 'rejected',
                     'admin_notes' => $this->admin_notes,
@@ -470,8 +472,12 @@ class OrderFinance extends Component
             return;
         }
 
-        if ($skipReject) {
-            session()->flash('finance_success', 'Bukti ini sudah ditolak sebelumnya.');
+        if ($skipReject !== null) {
+            if ($skipReject === 'cancelled') {
+                session()->flash('finance_error', 'Invoice/pesanan sudah dibatalkan. Buka kembali invoice dulu bila bukti tetap harus ditolak.');
+            } else {
+                session()->flash('finance_success', 'Bukti ini sudah ditolak sebelumnya.');
+            }
             return;
         }
 
