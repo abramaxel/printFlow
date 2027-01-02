@@ -294,7 +294,7 @@ class OrderFinance extends Component
             return;
         }
 
-        $skipVerify = false;
+        $skipVerify = null;
         try {
             DB::transaction(function () use (&$payment, &$invoice, &$order, &$skipVerify) {
                 // K21: kunci berurutan invoice -> payment -> order, lalu re-check di dalam lock.
@@ -302,7 +302,9 @@ class OrderFinance extends Component
                 $invoice = \App\Models\Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
                 $payment = \App\Models\Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
                 $order   = \App\Models\Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
-                if ((string) $payment->status === 'verified') { $skipVerify = true; return; }
+                if ((string) $payment->status === 'verified') { $skipVerify = 'verified'; return; }
+                // K21d: invoice/order yang sudah dibatalkan tidak boleh dihidupkan oleh verifikasi.
+                if ($invoice->status === 'cancelled' || (string) $order->status === 'cancelled') { $skipVerify = 'cancelled'; return; }
                 $priorVerified = $invoice->payments()
                     ->where('status', 'verified')->where('id', '!=', $payment->id)->count();
 
@@ -365,8 +367,12 @@ class OrderFinance extends Component
             return;
         }
 
-        if ($skipVerify) {
-            session()->flash('finance_success', 'Pembayaran ini sudah diverifikasi sebelumnya.');
+        if ($skipVerify !== null) {
+            if ($skipVerify === 'cancelled') {
+                session()->flash('finance_error', 'Invoice/pesanan sudah dibatalkan. Buka kembali invoice dulu bila pembayaran tetap diterima.');
+            } else {
+                session()->flash('finance_success', 'Pembayaran ini sudah diverifikasi sebelumnya.');
+            }
             return;
         }
 
