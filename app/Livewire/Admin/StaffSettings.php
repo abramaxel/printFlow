@@ -225,6 +225,19 @@ class StaffSettings extends Component
 
     public function render()
     {
+        // P1: deteksi replay snapshot. Checksum tidak terikat user, jadi snapshot
+        // orang lain bisa dipakai. 'original' diisi saat mount dari pemilik snapshot
+        // dan tidak bisa dipalsukan (checksum). Bila beda dari user aktif -> buang.
+        $live = Auth::user();
+        $snapEmail = mb_strtolower((string) ($this->original['email'] ?? ''));
+        if ($live && $snapEmail !== mb_strtolower((string) $live->email)) {
+            $this->name  = (string) $live->name;
+            $this->email = (string) $live->email;
+            $this->phone = (string) ($live->phone ?? '');
+            $this->currentAvatar = $live->avatar ? (string) $live->avatar : null;
+            $this->original = ['name' => $this->name, 'email' => $this->email, 'phone' => $this->phone];
+        }
+
         $u = Auth::user();
         $role = (string) ($u->role ?? '');
 
