@@ -1,6 +1,6 @@
 <!doctype html><html lang="id"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b3d2e"><title>Invoice {{ $invoice->invoice_number }}</title>
+<meta name="theme-color" content="#0b3d2e"><title>Invoice {{ $order->invoice_number }}</title>
 <style>
 body{margin:0;background:#eef4f2;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#0f172a}
 .wrap{max-width:560px;margin:0 auto;padding:0 0 40px}
@@ -44,7 +44,7 @@ function mjGoHome(btn){
     Kembali ke Beranda
   </button>
   <span style="font-size:10px;letter-spacing:.2em;color:#b9d6cb;font-weight:800">TAGIHAN PESANAN</span>
-</div><div class="no">{{ $invoice->invoice_number }}</div>
+</div><div class="no">{{ $order->invoice_number }}</div>
 <div class="sub">{{ $order->user->name }} · {{ optional($invoice->created_at)->format('d M Y') }}</div>
 <span class="pill {{ $state==='LUNAS'?'p-lunas':($state==='SEBAGIAN'?'p-seb':'p-bel') }}">{{ $state }}</span></div>
 <div class="body">
