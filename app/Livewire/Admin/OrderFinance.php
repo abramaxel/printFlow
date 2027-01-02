@@ -428,9 +428,15 @@ class OrderFinance extends Component
         }
 
         $reverted = false;
+        $skipReject = false;
 
         try {
-            DB::transaction(function () use ($payment, $invoice, $order, &$reverted) {
+            DB::transaction(function () use (&$payment, &$invoice, &$order, &$reverted, &$skipReject) {
+                // K21b: urutan kunci sama dengan verifyPayment (invoice -> payment -> order).
+                $invoice = \App\Models\Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+                $payment = \App\Models\Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
+                $order   = \App\Models\Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+                if ((string) $payment->status === 'rejected') { $skipReject = true; return; }
                 $payment->update([
                     'status'      => 'rejected',
                     'admin_notes' => $this->admin_notes,
@@ -452,9 +458,14 @@ class OrderFinance extends Component
                         $reverted = true;
                     }
                 }
-            });
+            }, 3);
         } catch (\Throwable $e) {
             session()->flash('finance_error', 'Gagal menolak bukti: ' . $e->getMessage());
+            return;
+        }
+
+        if ($skipReject) {
+            session()->flash('finance_success', 'Bukti ini sudah ditolak sebelumnya.');
             return;
         }
 
