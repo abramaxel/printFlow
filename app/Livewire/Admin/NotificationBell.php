@@ -20,6 +20,7 @@ class NotificationBell extends Component
     public function loadNotifications()
     {
         $user = auth()->user();
+        if (! $user) { $this->notifications = []; $this->unreadCount = 0; return; }
         $this->notifications = $user->notifications()->take(10)->get();
         $this->unreadCount = $user->unreadNotifications()->count();
     }
@@ -44,6 +45,9 @@ class NotificationBell extends Component
 
     public function render()
     {
+        // P1: jangan percaya isi snapshot — selalu baca notifikasi milik user aktif.
+        $this->loadNotifications();
+
         return view('livewire.admin.notification-bell');
     }
 }
