@@ -506,8 +506,17 @@ class OrderFinance extends Component
             return;
         }
 
+        $cancelBlock = null;
         try {
-            DB::transaction(function () use ($invoice) {
+            DB::transaction(function () use (&$invoice, &$cancelBlock) {
+                // K21c: kunci invoice -> order (urutan sama dengan verifyPayment), re-check di dalam lock.
+                $invoice = \App\Models\Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+                \App\Models\Order::whereKey($this->order->id)->lockForUpdate()->firstOrFail();
+                $this->order->refresh();
+                if ($invoice->status === 'cancelled') { $cancelBlock = 'already'; return; }
+                if ($this->order->status === 'completed') { $cancelBlock = 'completed'; return; }
+                if ($this->productionStarted($this->order)) { $cancelBlock = 'production'; return; }
+                if ((float) $invoice->total_paid > 0 && !$this->isOwner()) { $cancelBlock = 'owner'; return; }
                 $from = $this->order->status;   // tangkap SEBELUM berubah
 
                 $invoice->update([
@@ -522,7 +531,17 @@ class OrderFinance extends Component
                 $this->order->update(['status' => 'cancelled']);
 
                 $this->logHistory($this->order, $from, 'cancelled', 'Invoice dibatalkan. Alasan: ' . $this->cancel_reason, 'invoice_cancelled');
-            });
+            }, 3);
+
+            if ($cancelBlock !== null) {
+                $this->addError('cancel_reason', [
+                    'already'    => 'Invoice ini sudah dibatalkan sebelumnya.',
+                    'completed'  => 'Pesanan sudah selesai dan tidak bisa dibatalkan.',
+                    'production' => 'Produksi sudah berjalan. Pembatalan wajib lewat keputusan produksi.',
+                    'owner'      => 'Invoice sudah ada pembayaran masuk. Hanya Owner yang dapat membatalkan.',
+                ][$cancelBlock]);
+                return;
+            }
         } catch (\Throwable $e) {
             session()->flash('finance_error', 'Gagal membatalkan invoice: ' . $e->getMessage());
             return;
@@ -550,8 +569,14 @@ class OrderFinance extends Component
             return;
         }
 
+        $reopenBlock = false;
         try {
-            DB::transaction(function () use ($invoice) {
+            DB::transaction(function () use (&$invoice, &$reopenBlock) {
+                // K21c: kunci invoice -> order, re-check status di dalam lock.
+                $invoice = \App\Models\Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+                \App\Models\Order::whereKey($this->order->id)->lockForUpdate()->firstOrFail();
+                $this->order->refresh();
+                if ($invoice->status !== 'cancelled') { $reopenBlock = true; return; }
                 $from = $this->order->status;
 
                 $invoice->update([
@@ -564,7 +589,12 @@ class OrderFinance extends Component
 
                 $this->order->update(['status' => 'unpaid']);
                 $this->logHistory($this->order, $from, 'unpaid', 'Invoice dibuka kembali oleh Owner. Alasan: ' . $this->reopen_reason, 'invoice_reopened');
-            });
+            }, 3);
+
+            if ($reopenBlock) {
+                $this->addError('reopen_reason', 'Invoice tidak lagi dalam status dibatalkan.');
+                return;
+            }
         } catch (\Throwable $e) {
             session()->flash('finance_error', 'Gagal membuka kembali: ' . $e->getMessage());
             return;
