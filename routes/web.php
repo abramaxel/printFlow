@@ -2,11 +2,37 @@
 
 /* Penyaji file public disk tanpa symlink (volume non-NTFS); daftar paling awal */
 Route::get('/storage/{path}', function (string $path) {
+    // Berkas sementara Livewire tidak boleh disajikan lewat rute ini.
+    abort_if(str_starts_with($path, 'livewire-tmp/'), 403);
+
     $base = realpath(storage_path('app/public'));
     $full = realpath($base . '/' . $path);
     abort_unless($full && str_starts_with($full, $base.'/') && is_file($full), 404);
+
+    $u = auth()->user();
+    abort_unless($u, 403);
+    $role = (string) ($u->role ?? '');
+    $ok = in_array($role, ['owner','super_admin','admin','cs','produksi','production','gudang'], true);
+
+    // Avatar sendiri.
+    if (!$ok && str_starts_with($path, 'avatars/')) {
+        $ok = ((string) $u->getRawOriginal('avatar') === $path);
+    }
+    // Bukti bayar milik pesanan sendiri.
+    if (!$ok) {
+        try {
+            $ok = \Illuminate\Support\Facades\DB::table('payments')
+                ->join('invoices','invoices.id','=','payments.invoice_id')
+                ->join('orders','orders.id','=','invoices.order_id')
+                ->where('payments.proof_file', $path)
+                ->where('orders.user_id', $u->id)
+                ->exists();
+        } catch (\Throwable $e) { $ok = false; }
+    }
+    abort_unless($ok, 403, 'Berkas ini bukan milik Anda.');
+
     return response()->file($full);
-})->where('path', '.*')->name('storage.serve');
+})->middleware(['auth'])->where('path', '.*')->name('storage.serve');
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
